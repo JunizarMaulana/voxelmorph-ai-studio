@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VoxelMorph AI Studio</title>
+<meta name="description" content="Ubah foto menjadi gaya animasi dan rakit video sinematik Full HD langsung di browser.">
+<meta name="theme-color" content="#070709">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9v14l-13 7L3 23V9z' fill='%23FF6B00'/%3E%3Cpath d='M16 2 29 9l-13 7L3 9z' fill='%23FFB04D'/%3E%3Cpath d='M16 16v14L3 23V9z' fill='%23C24E00'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<!-- Tailwind bersifat pelengkap. Preflight dimatikan agar tampilan daring dan luring identik. -->
+<script defer src="https://cdn.tailwindcss.com" onload="tailwind.config={corePlugins:{preflight:false}}"></script>
+<style>
+/* =====================================================================
+   1. TOKEN DAN RESET
+   ===================================================================== */
+:root{
+  --bg:#070709; --panel:rgba(16,16,21,.86); --panel-solid:#101015; --raise:#18181f; --raise-2:#22222b;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
+  --text:#FAFAFA; --muted:#A1A1AA;
+  --acc:#FF6B00; --acc-2:#FF9500; --grad:linear-gradient(95deg,#FF6B00,#FF9500);
+  --ok:#4ADE80; --bad:#F87171;
+  --sans:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;
+  --r:10px;
+}
+*,*::before,*::after{box-sizing:border-box;border:0 solid var(--line)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:500 13px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased;color-scheme:dark}
+button,input,select{font:inherit;color:inherit}
+button{background:none;padding:0;cursor:pointer;touch-action:manipulation}
+h1,h2,h3,p{margin:0}
+canvas,video,img,svg{display:block}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--acc-2);outline-offset:2px}
+::selection{background:var(--acc);color:#120700}
+*{scrollbar-width:thin;scrollbar-color:#33333d transparent}
+
+/* Fallback untuk utilitas Tailwind yang dipakai di markup */
+.flex{display:flex}.grid{display:grid}.items-center{align-items:center}.justify-between{justify-content:space-between}
+.flex-1{flex:1 1 0%}.flex-wrap{flex-wrap:wrap}.gap-1{gap:.25rem}.gap-2{gap:.5rem}.gap-3{gap:.75rem}
+.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mt-2{margin-top:.5rem}.mt-3{margin-top:.75rem}.w-full{width:100%}.min-w-0{min-width:0}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* =====================================================================
+   2. KERANGKA APLIKASI
+   ===================================================================== */
+#app{height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:56px minmax(0,1fr)}
+.glass{background:var(--panel);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.topbar{display:flex;align-items:center;gap:20px;padding:0 16px;border-bottom-width:1px;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.brand svg{width:26px;height:26px}
+.brand span span{color:var(--acc-2)}
+.maintabs{display:flex;gap:2px;margin:0 auto;height:100%}
+.maintab{position:relative;display:flex;align-items:center;gap:8px;padding:0 16px;color:var(--muted);font-weight:600;transition:color .15s}
+.maintab svg{width:17px;height:17px}
+.maintab:hover{color:var(--text)}
+.maintab[aria-selected=true]{color:var(--text)}
+.maintab[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:var(--grad)}
+.topright{display:flex;align-items:center;gap:12px}
+.status{display:flex;align-items:center;gap:8px;font:500 11px/1.2 var(--mono);color:var(--muted);max-width:290px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.dot.warn{background:var(--acc-2)}.dot.bad{background:var(--bad)}
+
+.stage{display:grid;grid-template-columns:300px minmax(0,1fr) 272px;min-height:0}
+.side{overflow-y:auto;overscroll-behavior:contain;min-height:0}
+.side.left{border-right-width:1px}.side.right{border-left-width:1px}
+.sec{padding:16px;border-bottom-width:1px}
+.sec:last-child{border-bottom-width:0}
+.sec>h2{font-size:13px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hint{color:var(--muted);font-size:12px;font-weight:500}
+.lab{color:var(--muted);font-size:12px;font-weight:600;margin:14px 0 7px;display:block}
+.lab:first-child,h2+.lab{margin-top:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* Hanya panel milik workspace aktif yang tampil */
+body:not([data-tab=photo]) .only-photo,body:not([data-tab=video]) .only-video{display:none!important}
+body[data-tab=gallery] .stage{display:none}
+body:not([data-tab=gallery]) .gallery{display:none}
+
+/* =====================================================================
+   3. KOMPONEN
+   ===================================================================== */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:0 13px;border-radius:var(--r);background:var(--raise);border:1px solid var(--line);font-weight:600;font-size:13px;white-space:nowrap;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{background:var(--raise-2);border-color:var(--line-2)}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:16px;height:16px;flex:none}
+.btn.primary{background:var(--grad);border-color:transparent;color:#170900;font-weight:700}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.big{min-height:44px;font-size:14px}
+.btn.danger{color:var(--bad)}
+.btn:disabled,.maintab:disabled{opacity:.42;cursor:not-allowed;transform:none;filter:none}
+.icon{width:36px;padding:0}
+.textbtn{color:var(--muted);font-size:12px;font-weight:600;padding:4px 0;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.textbtn:hover{color:var(--text)}
+
+.drop{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:18px 12px;border:1.5px dashed var(--line-2);border-radius:12px;cursor:pointer;transition:background .15s,border-color .15s;width:100%}
+.drop svg{width:24px;height:24px;color:var(--acc-2);margin-bottom:4px}
+.drop:hover,.drop.over{border-color:var(--acc-2);background:rgba(255,107,0,.07)}
+.drop b{font-weight:700}
+.samples{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sample{border-radius:8px;overflow:hidden;border:1px solid var(--line);aspect-ratio:4/3;position:relative}
+.sample canvas{width:100%;height:100%;object-fit:cover}
+.sample:hover{border-color:var(--line-2)}
+.sample[aria-pressed=true]{border-color:var(--acc-2);box-shadow:0 0 0 1px var(--acc-2)}
+
+.styles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.style{position:relative;text-align:left;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--raise);transition:border-color .15s}
+.style canvas{width:100%;aspect-ratio:16/10;object-fit:cover;background:#1b1b22}
+.style span{display:block;padding:6px 9px 7px;font-size:12px;font-weight:600}
+.style:hover{border-color:var(--line-2)}
+.style[aria-pressed=true]{border-color:var(--acc-2);box-shadow:0 0 0 1px var(--acc-2)}
+.style[aria-pressed=true] span{color:var(--acc-2)}
+
+.seg{display:flex;gap:2px;padding:3px;border-radius:var(--r);background:#0b0b0f;border:1px solid var(--line)}
+.seg button{flex:1;min-height:32px;padding:0 6px;border-radius:7px;color:var(--muted);font-weight:600;font-size:12.5px;white-space:nowrap}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.seg button:hover{color:var(--text)}
+.seg button[aria-pressed=true]{background:var(--raise-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2)}
+.moves{display:grid;gap:6px}
+.move{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:var(--r);border:1px solid var(--line);background:var(--raise);text-align:left;font-weight:600;font-size:12.5px}
+.move svg{width:30px;height:20px;color:var(--muted);flex:none}
+.move:hover{border-color:var(--line-2)}
+.move[aria-pressed=true]{border-color:var(--acc-2);box-shadow:0 0 0 1px var(--acc-2)}
+.move[aria-pressed=true] svg{color:var(--acc-2)}
+
+.slider{display:block;margin-bottom:11px}
+.slider:last-child{margin-bottom:0}
+.slider .row{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600}
+.slider output{font:500 12px/1.4 var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:none;margin:0;cursor:pointer;--a:0%;--b:50%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--raise-2) var(--a),var(--acc) var(--a),var(--acc-2) var(--b),var(--raise-2) var(--b))}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--raise-2) var(--a),var(--acc) var(--a),var(--acc-2) var(--b),var(--raise-2) var(--b))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--text);border:3px solid #15151b;box-shadow:0 0 0 1px var(--line-2)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--text);border:3px solid #15151b}
+input[type=range]:active::-webkit-slider-thumb{background:var(--acc-2)}
+.field{width:100%;min-height:40px;padding:0 12px;border-radius:var(--r);background:#0b0b0f;border:1px solid var(--line-2);font-size:13px}
+select.field{min-height:36px}
+
+.toggle{display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px;font-weight:600;text-align:left}
+.toggle i{flex:none;width:38px;height:22px;border-radius:22px;background:var(--raise-2);position:relative;transition:background .18s}
+.toggle i::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--text);transition:transform .18s}
+.toggle[aria-checked=true] i{background:var(--grad)}
+.toggle[aria-checked=true] i::after{transform:translateX(16px)}
+
+.meta{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin-bottom:0;font-size:12px}
+dl.meta:not(.mt-3){margin-top:0}
+.meta dt{color:var(--muted)}
+.meta dd{margin:0;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+#hist{width:100%;height:84px;border-radius:8px;background:#0b0b0f}
+.bar{height:6px;border-radius:6px;background:var(--raise-2);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--grad)}
+
+/* =====================================================================
+   4. VIEWPORT DAN TIMELINE
+   ===================================================================== */
+.center{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0;position:relative}
+.view{position:relative;overflow:hidden;min-height:0;background:var(--bg);background-image:radial-gradient(rgba(255,255,255,.055) 1px,transparent 1px);background-size:22px 22px}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#view.drag{cursor:grabbing}
+.split{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none;z-index:2}
+.split::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:var(--text);opacity:.92}
+.split b{position:absolute;left:4px;top:50%;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:var(--text);color:#121217;display:grid;place-items:center;box-shadow:0 3px 14px rgba(0,0,0,.5)}
+.split b svg{width:20px;height:20px}
+.chip{position:absolute;z-index:2;padding:4px 9px;border-radius:7px;background:rgba(7,7,9,.78);font-size:11.5px;font-weight:600;pointer-events:none}
+.tools{position:absolute;z-index:3;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:13px;border:1px solid var(--line)}
+.tools .btn{background:none;border-color:transparent;min-height:34px}
+.tools .btn:hover{background:var(--raise-2)}
+.tools .btn[aria-pressed=true]{color:var(--acc-2);background:rgba(255,107,0,.13)}
+.tools .zoom{min-width:58px;font:500 12px/1 var(--mono)}
+.loading{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(7,7,9,.62)}
+.loading div{width:min(280px,76%);text-align:center;display:grid;gap:12px;font-weight:600}
+.vwrap{position:absolute;inset:16px;display:grid;place-items:center}
+#vcanvas,#vresult{max-width:100%;max-height:100%;border-radius:6px;background:#000;box-shadow:0 12px 50px rgba(0,0,0,.6)}
+.safe{position:absolute;pointer-events:none;border:1px dashed rgba(255,149,0,.85);border-radius:4px}
+.recbadge{position:absolute;left:16px;top:14px;z-index:3;display:flex;gap:8px;align-items:center;padding:6px 11px;border-radius:8px;background:rgba(7,7,9,.82);font:600 12px/1 var(--mono)}
+.recbadge::before{content:"";width:9px;height:9px;border-radius:50%;background:#EF4444;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+
+.timeline{border-top-width:1px;padding:10px 16px 12px}
+.transport{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.transport .time{font:500 12.5px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+.transport .time b{color:var(--text);font-weight:600}
+.transport .play{width:40px;border-radius:50%;min-height:40px}
+#tl{width:100%;height:112px;touch-action:none;cursor:pointer;border-radius:8px}
+
+/* =====================================================================
+   5. GALERI, DIALOG, TOAST
+   ===================================================================== */
+.gallery{overflow-y:auto;padding:26px clamp(16px,4vw,48px) 60px}
+.ghead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.ghead h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.gitems{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.gcard{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel-solid)}
+.gcard .thumb{position:relative;display:block;width:100%;aspect-ratio:4/3;background:#0b0b0f}
+.gcard .thumb img{width:100%;height:100%;object-fit:contain}
+.gcard .thumb .kind{position:absolute;left:8px;bottom:8px;padding:3px 8px;border-radius:6px;background:rgba(7,7,9,.82);font-size:11.5px;font-weight:600}
+.gcard .info{padding:11px 12px 12px;display:grid;gap:9px}
+.gcard .info b{font-weight:700}
+.empty{display:grid;justify-items:center;gap:12px;text-align:center;padding:14vh 16px;color:var(--muted)}
+.empty h2{color:var(--text);font-size:17px}
+
+dialog{border:1px solid var(--line-2);border-radius:16px;background:#121217;color:var(--text);padding:0;width:min(460px,calc(100vw - 28px));max-height:calc(100dvh - 28px);box-shadow:0 30px 90px rgba(0,0,0,.65)}
+dialog::backdrop{background:rgba(4,4,6,.72);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
+dialog .body{padding:20px;display:grid;gap:14px}
+dialog h2{font-size:17px;font-weight:700}
+dialog .foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#dlgPreview{width:min(1100px,calc(100vw - 28px))}
+#dlgPreview .media{background:#000;display:grid;place-items:center}
+#dlgPreview img,#dlgPreview video{max-width:100%;max-height:70dvh}
+
+#toasts{position:fixed;z-index:60;top:68px;left:50%;transform:translateX(-50%);display:grid;gap:8px;width:min(430px,calc(100vw - 24px));pointer-events:none;border:0;background:none;padding:0;margin:0;inset-block-end:auto;inset-inline-end:auto;overflow:visible}
+.toast{padding:11px 14px;border-radius:11px;background:#1d1d25;border:1px solid var(--line-2);box-shadow:0 10px 34px rgba(0,0,0,.5);display:flex;gap:10px;align-items:flex-start;color:var(--text);animation:tin .2s ease-out}
+.toast::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;margin-top:5px;background:var(--acc-2)}
+.toast.ok::before{background:var(--ok)}.toast.bad::before{background:var(--bad)}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}}
+
+.sheettabs{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* =====================================================================
+   6. RESPONSIF
+   ===================================================================== */
+@media (max-width:1180px) and (min-width:901px){
+  .stage{grid-template-columns:264px minmax(0,1fr) 236px}
+  .status{max-width:170px}.maintab{padding:0 11px}
+}
+@media (max-width:900px){
+  #app{grid-template-rows:50px minmax(0,1fr) calc(58px + env(safe-area-inset-bottom))}
+  /* Tanpa backdrop-filter: filter akan mengurung navigasi fixed di dalam top bar */
+  .topbar{padding:0 12px;background:#101015;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .maintabs{position:fixed;left:0;right:0;bottom:0;height:calc(58px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);margin:0;background:#101015;border-top-width:1px;z-index:6}
+  .maintab{flex:1;flex-direction:column;justify-content:center;gap:3px;padding:0;font-size:11.5px}
+  .maintab svg{width:20px;height:20px}
+  .maintab[aria-selected=true]{color:var(--acc-2)}
+  .maintab[aria-selected=true]::after{top:-1px;bottom:auto;left:28%;right:28%}
+  .topright{margin-left:auto;min-width:0}
+  .status{max-width:160px}
+  .topright .btn .t{display:none}.topright .btn{width:40px;min-height:40px;padding:0}
+  .stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 46px minmax(0,42%)}
+  .center{grid-row:1}
+  .sheettabs{display:flex;grid-row:2;border-top-width:1px;border-radius:16px 16px 0 0;background:#101015;padding:0 6px;margin-top:-12px;z-index:3;position:relative;height:58px}
+  .sheettabs button{flex:1;color:var(--muted);font-weight:600;font-size:13px;position:relative}
+  .sheettabs button[aria-pressed=true]{color:var(--text)}
+  .sheettabs button[aria-pressed=true]::after{content:"";position:absolute;left:26%;right:26%;bottom:6px;height:2px;border-radius:2px;background:var(--grad)}
+  .side{grid-row:3;grid-column:1;border-width:0!important;background:#101015;-webkit-backdrop-filter:none;backdrop-filter:none;display:none;padding-bottom:10px}
+  .side.on{display:block}
+  .side .sec{display:none;border-bottom-width:0;padding-top:12px}
+  .side .sec.on{display:block}
+  .styles{grid-template-columns:repeat(3,1fr)}
+  .btn{min-height:44px}.tools .btn{min-height:40px}.seg button{min-height:40px}
+  .icon{width:44px}.tools{bottom:22px}.tools .icon{width:40px}
+  .moves{grid-template-columns:1fr 1fr}
+  .move{min-height:46px}
+  input[type=range]{height:32px}
+  input[type=range]::-webkit-slider-thumb{width:22px;height:22px;margin-top:-9px}
+  .timeline{padding:8px 12px 20px}
+  #tl{height:76px}
+  .vwrap{inset:8px}
+  .gallery{padding:18px 14px 40px}
+  .gitems{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .gcard .acts{flex-wrap:wrap}
+  #toasts{top:58px}
+}
+@media (max-width:900px) and (max-height:500px){
+  .stage{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:46px minmax(0,1fr)}
+  .center{grid-row:1/3;grid-column:1}.sheettabs{grid-row:1;grid-column:2;margin:0;border-radius:0;height:46px}.side{grid-row:2;grid-column:2}
+  #tl{height:48px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-tab="photo">
+
+<!-- Ikon -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="i-photo" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4.5 4"/></g>
+    <g id="i-film" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></g>
+    <g id="i-grid" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></g>
+    <g id="i-key" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="m11.5 11.5 8-8M16 7l3 3"/></g>
+    <g id="i-up" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 16v2.5A2.5 2.5 0 0 0 6.500 21h11a2.500 2.500 0 0 0 2.500-2.500V16"/></g>
+    <g id="i-down" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/></g>
+    <g id="i-save" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.500h12v17l-6-4.500-6 4.500z"/></g>
+    <g id="i-trash" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13"/></g>
+    <g id="i-thirds" fill="none" stroke="currentColor" stroke-width="1.700"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></g>
+    <g id="i-phone" fill="none" stroke="currentColor" stroke-width="1.800"><rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M10.500 18.500h3" stroke-linecap="round"/></g>
+    <g id="i-reset" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v5h5M4.600 10a8 8 0 1 1-.6 4"/></g>
+    <g id="i-play" fill="currentColor"><path d="M7 4.500v15l13-7.500z"/></g>
+    <g id="i-pause" fill="currentColor"><rect x="6" y="5" width="4.200" height="14" rx="1"/><rect x="13.800" y="5" width="4.200" height="14" rx="1"/></g>
+    <g id="i-split" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></g>
+    <g id="i-cards" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round"><rect x="3" y="5" width="8" height="14" rx="1.500"/><rect x="13" y="5" width="8" height="14" rx="1.500" fill="currentColor" fill-opacity=".3"/></g>
+    <g id="i-rec" fill="currentColor"><circle cx="12" cy="12" r="6.500"/></g>
+  </defs>
+</svg>
+
+<div id="app">
+  <!-- ============ TOP BAR ============ -->
+  <header class="topbar glass">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9v14l-13 7L3 23V9z" fill="#FF6B00"/><path d="M16 2 29 9l-13 7L3 9z" fill="#FFB04D"/><path d="M16 16v14L3 23V9z" fill="#C24E00"/></svg>
+      <span>VoxelMorph <span>AI</span></span>
+    </div>
+    <nav class="maintabs" role="tablist" aria-label="Ruang kerja">
+      <button class="maintab" role="tab" data-tab="photo" aria-selected="true"><svg viewBox="0 0 24 24"><use href="#i-photo"/></svg>Photo Studio</button>
+      <button class="maintab" role="tab" data-tab="video" aria-selected="false"><svg viewBox="0 0 24 24"><use href="#i-film"/></svg>Video Sequencer</button>
+      <button class="maintab" role="tab" data-tab="gallery" aria-selected="false"><svg viewBox="0 0 24 24"><use href="#i-grid"/></svg>Galeri Lokal</button>
+    </nav>
+    <div class="topright">
+      <div class="status min-w-0" id="status" title="Status GPU dan engine"><i class="dot" id="statusDot"></i><span class="truncate" id="statusText">Menyiapkan engine</span></div>
+      <button class="btn" id="btnSettings" title="Pengaturan API" aria-label="Pengaturan API"><svg viewBox="0 0 24 24"><use href="#i-key"/></svg><span class="t">Pengaturan API</span></button>
+    </div>
+  </header>
+
+  <!-- ============ STUDIO ============ -->
+  <main class="stage">
+    <aside class="side left glass" id="sideLeft" aria-label="Panel sumber dan gaya">
+      <section class="sec" data-sec="source">
+        <h2>Foto sumber</h2>
+        <button class="drop" id="drop" type="button">
+          <svg viewBox="0 0 24 24"><use href="#i-up"/></svg>
+          <b>Pilih atau seret foto ke sini</b>
+          <span class="hint">JPG, PNG, WebP. Maks. 20 MB</span>
+        </button>
+        <input type="file" id="file" accept="image/jpeg,image/png,image/webp" class="sr" tabindex="-1" aria-label="Pilih foto">
+        <button class="btn w-full mt-2" id="btnSample">Gunakan Foto Contoh</button>
+        <div class="samples mt-2" id="samples" aria-label="Foto contoh"></div>
+      </section>
+      <section class="sec only-photo" data-sec="style">
+        <h2>Gaya</h2>
+        <div class="styles" id="styles"></div>
+      </section>
+      <section class="sec only-photo" data-sec="adjust">
+        <h2>Penyesuaian <button class="textbtn" id="btnResetAdj" title="Kembalikan slider ke bawaan gaya (R)">Reset</button></h2>
+        <div id="sliders"></div>
+      </section>
+
+      <section class="sec only-video" data-sec="format">
+        <h2>Format video</h2>
+        <span class="lab">Gaya</span>
+        <select class="field" id="vStyle" aria-label="Gaya video"></select>
+        <span class="lab">Rasio</span>
+        <div class="seg" data-seg="ratio"><button data-v="16:9">16:9</button><button data-v="9:16">9:16</button><button data-v="1:1">1:1</button></div>
+        <span class="lab">Durasi</span>
+        <div class="seg" data-seg="duration"><button data-v="4">4 dtk</button><button data-v="6">6 dtk</button><button data-v="8">8 dtk</button><button data-v="10">10 dtk</button></div>
+        <span class="lab">Frame rate</span>
+        <div class="seg" data-seg="fps"><button data-v="30">30 fps</button><button data-v="60">60 fps</button></div>
+        <span class="lab">Mode render</span>
+        <div class="seg" data-seg="mode"><button data-v="precise">Presisi</button><button data-v="live">Real-time</button></div>
+        <p class="hint mt-2" id="modeHint"></p>
+        <span class="lab">Codec</span>
+        <select class="field" id="vCodec" aria-label="Codec video"></select>
+      </section>
+      <section class="sec only-video" data-sec="camera">
+        <h2>Gerakan kamera</h2>
+        <div class="moves" id="moves"></div>
+      </section>
+      <section class="sec only-video" data-sec="audio">
+        <h2>Suara</h2>
+        <button class="toggle" id="audioToggle" role="switch" aria-checked="true"><span>Musik prosedural<br><span class="hint" id="audioDesc"></span></span><i></i></button>
+        <label class="slider mt-3"><span class="row"><span>Volume</span><output id="volOut">80</output></span><input type="range" id="vol" min="0" max="100" value="80"></label>
+      </section>
+    </aside>
+
+    <div class="center">
+      <div class="view" id="viewBox">
+        <canvas id="view" class="only-photo" aria-label="Pratinjau foto"></canvas>
+        <div class="split only-photo" id="split" role="slider" tabindex="0" aria-label="Pembanding sebelum dan sesudah" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><b><svg viewBox="0 0 24 24"><use href="#i-split"/></svg></b></div>
+        <span class="chip only-photo" id="chipL" style="left:14px;top:14px">Sebelum</span>
+        <span class="chip only-photo" id="chipR" style="right:14px;top:14px">Sesudah</span>
+        <div class="tools glass only-photo" role="toolbar" aria-label="Alat viewport">
+          <button class="btn icon" id="btnSweep" title="Putar pembanding otomatis (Space)" aria-label="Putar pembanding otomatis" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+          <button class="btn icon" id="btnGrid" title="Grid sepertiga" aria-label="Grid sepertiga" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-thirds"/></svg></button>
+          <button class="btn icon" id="btnSafe" title="Safe zone 9:16 (Reels/TikTok)" aria-label="Safe zone 9:16" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-phone"/></svg></button>
+          <button class="btn zoom" id="btnZoom" title="Pas ke layar">100%</button>
+          <button class="btn icon" id="btnReset" title="Reset (R)" aria-label="Reset"><svg viewBox="0 0 24 24"><use href="#i-reset"/></svg></button>
+        </div>
+
+        <div class="vwrap only-video" id="vwrap">
+          <canvas id="vcanvas" width="1920" height="1080" aria-label="Pratinjau video"></canvas>
+          <video id="vresult" controls autoplay loop playsinline hidden></video>
+        </div>
+        <div class="safe only-video" id="vsafe" hidden></div>
+        <div class="recbadge only-video" id="recBadge" hidden>REKAM</div>
+        <div class="loading" id="loading" hidden><div><span id="loadingText">Merender</span><span class="bar"><i id="loadingBar"></i></span></div></div>
+      </div>
+
+      <div class="timeline glass only-video">
+        <div class="transport">
+          <button class="btn icon play" id="btnPlay" title="Putar atau jeda (Space)" aria-label="Putar atau jeda"><svg viewBox="0 0 24 24"><use href="#i-play"/></svg></button>
+          <span class="time" id="frameText">Frame <b>0</b> / 240</span>
+          <span class="flex-1"></span>
+          <span class="time" id="timeText">0.00 / 4.00 dtk</span>
+          <button class="btn icon" id="btnVSafe" title="Grid dan safe zone" aria-label="Grid dan safe zone" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#i-phone"/></svg></button>
+        </div>
+        <canvas id="tl" aria-label="Timeline, klik untuk berpindah waktu"></canvas>
+      </div>
+    </div>
+
+    <nav class="sheettabs" id="sheetTabs" aria-label="Panel kontrol"></nav>
+
+    <aside class="side right glass" id="sideRight" aria-label="Panel hasil">
+      <section class="sec only-photo" data-sec="export">
+        <h2>Engine</h2>
+        <div class="seg" data-seg="engine"><button data-v="local">Local Pro</button><button data-v="ai">AI Gemini</button></div>
+        <p class="hint mt-2" id="engineHint"></p>
+        <button class="btn primary w-full mt-2" id="btnAI" hidden>Render dengan AI</button>
+      </section>
+      <section class="sec only-photo" data-sec="export">
+        <h2>Ekspor</h2>
+        <div class="grid gap-2">
+          <button class="btn primary big" data-export="png"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>PNG Ultra-HD</button>
+          <button class="btn" data-export="jpeg"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>JPEG 95%</button>
+          <button class="btn" data-export="card"><svg viewBox="0 0 24 24"><use href="#i-cards"/></svg>Kartu Before/After</button>
+          <button class="btn" data-export="gallery"><svg viewBox="0 0 24 24"><use href="#i-save"/></svg>Simpan ke Galeri</button>
+        </div>
+      </section>
+      <section class="sec only-photo" data-sec="export">
+        <h2>Histogram</h2>
+        <canvas id="hist" width="480" height="168" aria-label="Histogram RGB"></canvas>
+        <dl class="meta mt-3">
+          <dt>Resolusi asli</dt><dd id="mIn">-</dd>
+          <dt>Ukuran output</dt><dd id="mOut">-</dd>
+          <dt>Pratinjau</dt><dd id="mPrev">-</dd>
+          <dt>Waktu render</dt><dd id="mMs">-</dd>
+        </dl>
+      </section>
+
+      <section class="sec only-video" data-sec="render">
+        <h2>Render video</h2>
+        <dl class="meta">
+          <dt>Resolusi</dt><dd id="vRes">-</dd>
+          <dt>Total frame</dt><dd id="vFrames">-</dd>
+          <dt>Bitrate</dt><dd>12 Mbps</dd>
+          <dt>Codec</dt><dd id="vMime">-</dd>
+        </dl>
+        <button class="btn primary big w-full mt-3" id="btnRecord"><svg viewBox="0 0 24 24"><use href="#i-rec"/></svg>Render Video HD</button>
+        <div id="recPanel" class="mt-3" hidden>
+          <div class="bar"><i id="recBar"></i></div>
+          <dl class="meta mt-3">
+            <dt>Progres</dt><dd id="recFrame">Frame 0 / 0</dd>
+            <dt>Sisa waktu</dt><dd id="recEta">-</dd>
+            <dt>Kecepatan</dt><dd id="recFps">-</dd>
+          </dl>
+          <button class="btn danger w-full mt-3" id="btnCancel">Batalkan</button>
+        </div>
+      </section>
+      <section class="sec only-video" data-sec="render" id="resPanel" hidden>
+        <h2>Hasil</h2>
+        <dl class="meta" id="resMeta"></dl>
+        <p class="hint mt-2" id="resNote"></p>
+        <div class="grid gap-2 mt-3">
+          <button class="btn primary big" id="btnDownVideo"><svg viewBox="0 0 24 24"><use href="#i-down"/></svg>Download Video HD</button>
+          <button class="btn" id="btnSaveVideo"><svg viewBox="0 0 24 24"><use href="#i-save"/></svg>Simpan ke Galeri</button>
+          <button class="btn" id="btnBackEdit">Kembali ke Editor</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- ============ GALERI ============ -->
+  <section class="gallery" aria-label="Galeri lokal">
+    <div class="ghead">
+      <div><h1>Galeri Lokal</h1><p class="hint" id="gInfo"></p></div>
+      <button class="btn danger" id="btnClear"><svg viewBox="0 0 24 24"><use href="#i-trash"/></svg>Bersihkan Galeri</button>
+    </div>
+    <div class="gitems" id="gItems"></div>
+    <div class="empty" id="gEmpty" hidden><h2>Galeri masih kosong</h2><p>Simpan foto atau video dari studio. Berkas hanya disimpan di browser ini.</p><button class="btn primary" id="btnGoStudio">Buka Photo Studio</button></div>
+  </section>
+</div>
+
+<!-- ============ DIALOG ============ -->
+<dialog id="dlgApi" aria-labelledby="dlgApiT">
+  <form class="body" id="apiForm" autocomplete="off">
+    <h2 id="dlgApiT">Pengaturan API</h2>
+    <p class="hint">Mode AI mengirim foto Anda ke Google Gemini dan memakai kuota berbayar akun Anda. Tanpa key, semua proses berjalan lokal di perangkat ini.</p>
+    <label><span class="lab">Gemini API key</span><input class="field mono" type="password" id="apiKey" placeholder="Tempel API key" autocomplete="off" spellcheck="false"></label>
+    <div class="grid grid-cols-2 gap-3">
+      <label><span class="lab">Model</span><select class="field" id="apiModel"><option value="gemini-3.1-flash-image">gemini-3.1-flash-image</option><option value="gemini-nano-banana-3">gemini-nano-banana-3</option><option value="gemini-3.1-flash-lite-image">gemini-3.1-flash-lite-image</option></select></label>
+      <label><span class="lab">Resolusi AI</span><select class="field" id="apiSize"><option value="1K">1K</option><option value="2K">2K</option></select></label>
+    </div>
+    <p class="hint">Key tersimpan di localStorage browser ini tanpa enkripsi. Hapus bila memakai perangkat bersama.</p>
+    <div class="foot"><button type="button" class="btn danger" id="apiClear">Hapus Key</button><span class="flex-1"></span><button type="button" class="btn" data-close>Batal</button><button class="btn primary">Simpan</button></div>
+  </form>
+</dialog>
+<dialog id="dlgConfirm" aria-labelledby="cfT"><div class="body"><h2 id="cfT"></h2><p class="hint" id="cfB"></p><div class="foot"><button class="btn" data-close>Batal</button><button class="btn danger" id="cfOk">Hapus</button></div></div></dialog>
+<dialog id="dlgPreview" aria-labelledby="pvT"><div class="media" id="pvMedia"></div><div class="body"><div class="flex items-center justify-between gap-3 flex-wrap"><div><h2 id="pvT"></h2><p class="hint mono" id="pvI"></p></div><div class="flex gap-2"><button class="btn" data-close>Tutup</button><button class="btn primary" id="pvDown">Unduh</button></div></div></div></dialog>
+<div id="toasts" role="status" aria-live="polite" popover="manual"></div>
+
+<script>
+'use strict';
+(() => {
+/* =====================================================================
+   MODUL 1. UTILITAS
+   ===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const fract = x => x - Math.floor(x);
+const easeInOutCubic = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const nextFrame = () => new Promise(r => setTimeout(r, 24)); // memberi browser waktu melukis UI, tetap jalan di tab latar
+const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+/** Angka acak deterministik 0..1, dipakai agar partikel bisa di-scrub di timeline. */
+const rnd = (i, s = 0) => fract(Math.sin(i * 127.1 + s * 311.7 + 74.7) * 43758.5453);
+const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const fmtDim = (w, h) => `${w} × ${h}`;
+
+function makeCanvas(w, h) {
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+}
+function canvasToBlob(c, type, q) {
+  if (c.convertToBlob) return c.convertToBlob({ type, quality: q });
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('Encode gambar gagal')), type, q));
+}
+/** Blur kotak tiga lintasan pada canvas kecil (perkiraan Gaussian, tanpa ctx.filter). */
+function blurCanvas(c, r) {
+  r = Math.max(1, Math.round(r));
+  const w = c.width, h = c.height, tmp = makeCanvas(w, h), x = tmp.getContext('2d', { willReadFrequently: true }), dst = c.getContext('2d'); x.drawImage(c, 0, 0); const im = x.getImageData(0, 0, w, h);
+  const n = w * h, a = new Float32Array(n * 4), b = new Float32Array(n * 4), d = im.data;
+  for (let i = 0; i < n; i++) { const al = d[i * 4 + 3] / 255; a[i * 4] = d[i * 4] * al; a[i * 4 + 1] = d[i * 4 + 1] * al; a[i * 4 + 2] = d[i * 4 + 2] * al; a[i * 4 + 3] = d[i * 4 + 3]; }
+  const pass = (S, D, len, lines, st, lst) => {
+    const k = 1 / (2 * r + 1);
+    for (let l = 0; l < lines; l++) for (let ch = 0; ch < 4; ch++) {
+      const o = l * lst * 4 + ch; let sum = 0;
+      for (let i = -r; i <= r; i++) sum += S[o + clamp(i, 0, len - 1) * st * 4];
+      for (let i = 0; i < len; i++) { D[o + i * st * 4] = sum * k; sum += S[o + Math.min(len - 1, i + r + 1) * st * 4] - S[o + Math.max(0, i - r) * st * 4]; }
+    }
+  };
+  for (let i = 0; i < 3; i++) { pass(a, b, w, h, 1, w); pass(b, a, h, w, w, 1); }
+  for (let i = 0; i < n; i++) { const al = a[i * 4 + 3]; const m = al > .5 ? 255 / al : 0; d[i * 4] = a[i * 4] * m; d[i * 4 + 1] = a[i * 4 + 1] * m; d[i * 4 + 2] = a[i * 4 + 2] * m; d[i * 4 + 3] = al; }
+  x.putImageData(im, 0, 0); dst.save(); dst.setTransform(1, 0, 0, 1, 0, 0); dst.clearRect(0, 0, w, h); dst.drawImage(tmp, 0, 0); dst.restore(); return c;
+}
+
+/** Registri object URL: setiap slot hanya memegang satu URL, URL lama selalu dicabut. */
+const Urls = {
+  map: new Map(),
+  set(slot, blob) { this.drop(slot); const u = URL.createObjectURL(blob); this.map.set(slot, u); return u; },
+  drop(slot) { const u = this.map.get(slot); if (u) { URL.revokeObjectURL(u); this.map.delete(slot); } },
+  dropPrefix(p) { for (const k of [...this.map.keys()]) if (k.startsWith(p)) this.drop(k); }
+};
+let dlCount = 0;
+function download(blob, name) {
+  const slot = 'dl' + (dlCount++), a = document.createElement('a');
+  a.href = Urls.set(slot, blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => Urls.drop(slot), 60000);
+}
+
+function toast(msg, kind = '', ms = 4600) {
+  const box = $('#toasts'), el = document.createElement('div');
+  el.className = 'toast ' + kind; el.textContent = msg; box.append(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  // Popover diangkat ulang agar tampil di atas dialog modal.
+  try { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } catch (e) { /* browser lama: tetap position fixed */ }
+  setTimeout(() => { el.remove(); if (!box.children.length) try { box.hidePopover(); } catch (e) { /* abaikan */ } }, ms);
+}
+
+/* =====================================================================
+   MODUL 2. DATA GAYA DAN STATE TERPUSAT
+   ===================================================================== */
+const STYLES = {
+  voxel: { name: 'Minecraft Voxel', def: { intensity: 100, detail: 34, glow: 18, contrast: 8, saturation: 14, temperature: 4 }, detail: 'Ukuran Blok', audio: 'chip',
+    prompt: 'Recreate this photo as a Minecraft-style voxel world: every object built from cubic blocks with simple pixel textures, crisp bevelled block edges, bright daylight.' },
+  anime: { name: 'Anime Ghibli', def: { intensity: 100, detail: 45, glow: 34, contrast: 0, saturation: 8, temperature: 6 }, detail: 'Kehalusan Lukisan', audio: 'pad',
+    prompt: 'Repaint this photo as a hand-painted anime film background: soft watercolor shading, thin warm outlines, pastel palette, gentle sunlight bloom.' },
+  toon: { name: 'Kartun 3D', def: { intensity: 100, detail: 50, glow: 26, contrast: 6, saturation: 12, temperature: 8 }, detail: 'Kehalusan Bentuk', audio: 'pad',
+    prompt: 'Turn this photo into a frame from a modern 3D animated feature: smooth rounded shapes, soft subsurface shading, warm rim light, subtle vignette.' },
+  pixel: { name: 'Pixel Art 16-bit', def: { intensity: 100, detail: 36, glow: 0, contrast: 12, saturation: 14, temperature: 0 }, detail: 'Ukuran Pixel', audio: 'chip',
+    prompt: 'Convert this photo into clean 16-bit console pixel art: visible square pixels, limited retro palette, light dithering, no anti-aliasing.' },
+  clay: { name: 'Claymation', def: { intensity: 100, detail: 50, glow: 8, contrast: 0, saturation: 4, temperature: 14 }, detail: 'Ketebalan Tanah Liat', audio: 'pad',
+    prompt: 'Rebuild this photo as a stop-motion clay set: matte plasticine shapes with fingerprints, soft warm studio lighting, shallow miniature depth.' },
+  cyber: { name: 'Cyberpunk Neon', def: { intensity: 100, detail: 32, glow: 58, contrast: 14, saturation: 10, temperature: 0 }, detail: 'Ukuran Blok Neon', audio: 'pad',
+    prompt: 'Transform this photo into a dark neon voxel cyberpunk scene: near-black base, glowing orange and cyan edges, faint scanlines, wet reflections.' }
+};
+const SLIDERS = [
+  ['intensity', 'Intensitas Efek', 0, 100], ['detail', 'Detail', 0, 100], ['glow', 'Glow / Bloom', 0, 100],
+  ['contrast', 'Kontras', -50, 50], ['saturation', 'Saturasi', -100, 100], ['temperature', 'Temperature', -50, 50]
+];
+const RATIOS = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080] };
+const MAX_FILE = 20 * 1024 * 1024, MAX_PIXELS = 16e6, VIDEO_BPS = 12000000;
+
+const StudioState = {
+  tab: 'photo',
+  photo: null,            // { id, name, canvas, w, h, ow, oh }
+  style: 'voxel',
+  params: { ...STYLES.voxel.def },
+  engine: 'local',        // 'local' | 'ai'
+  ai: null,               // { canvas, photoId, style } hasil Gemini untuk foto dan gaya tertentu
+  busy: false,            // terkunci selama ekspor, rekaman, atau permintaan AI
+  view: { zoom: 1, x: 0, y: 0, tz: 1, tx: 0, ty: 0, split: .5, grid: false, safe: false, sweep: false },
+  render: { ms: 0, w: 0, h: 0 },
+  video: { ratio: '16:9', duration: 4, fps: 30, move: 'push', codec: 'auto', mode: 'precise', audio: true, volume: 80, playing: false, t: 0, safe: false, result: null }
+};
+/** Hasil AI hanya berlaku untuk foto dan gaya yang sama. */
+const activeAI = () => { const s = StudioState; return s.engine === 'ai' && s.ai && s.photo && s.ai.photoId === s.photo.id && s.ai.style === s.style ? s.ai : null; };
+
+/* =====================================================================
+   MODUL 3. LOCAL PRO ENGINE (WebGL2 multi-pass)
+   Semua ukuran efek memakai satuan U (1 px pada sisi pendek 1080),
+   sehingga pratinjau, ekspor, dan video terlihat sama di resolusi apa pun.
+   ===================================================================== */
+const GLSL_HEAD = `#version 300 es
+precision highp float; precision highp int;
+in vec2 v; out vec4 o;
+uniform sampler2D A,B,C,D; uniform vec2 R,S; uniform float U,K,P; uniform vec3 Q;
+float L(vec3 c){return dot(c,vec3(.299,.587,.114));}
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+17.1;a*=.5;}return s;}
+vec3 sat(vec3 c,float k){return mix(vec3(L(c)),c,k);}
+float sobel(sampler2D t,vec2 p,vec2 e,out vec2 g){
+  vec3 a=texture(t,p+e*vec2(-1,1)).rgb,b=texture(t,p+e*vec2(0,1)).rgb,c=texture(t,p+e*vec2(1,1)).rgb,
+       d=texture(t,p+e*vec2(-1,0)).rgb,f=texture(t,p+e*vec2(1,0)).rgb,
+       h=texture(t,p+e*vec2(-1,-1)).rgb,i=texture(t,p+e*vec2(0,-1)).rgb,j=texture(t,p+e*vec2(1,-1)).rgb;
+  vec3 gx=(c+2.*f+j)-(a+2.*d+h),gy=(a+2.*b+c)-(h+2.*i+j);
+  g=vec2(L(gx),L(gy)); return sqrt(dot(gx,gx)+dot(gy,gy));}
+`;
+const SHADERS = {
+  // Koreksi dasar: Q = (temperature, kontras, saturasi)
+  adjust: `void main(){vec3 c=texture(A,v).rgb;
+    c+=Q.x*vec3(.16,.03,-.16); c=(c-.5)*(1.+Q.y*1.3)+.5; o=vec4(clamp(sat(c,1.+Q.z),0.,1.),1.);}`,
+
+  // Rata-rata warna tiap sel (S.x = ukuran sel) dan simpangan luma di alpha untuk grid adaptif
+  cells: `void main(){vec2 p=floor(gl_FragCoord.xy)*S.x; vec3 s=vec3(0);float l1=0.,l2=0.;
+    for(int y=0;y<8;y++)for(int x=0;x<8;x++){vec2 q=min((p+(vec2(x,y)+.5)/8.*S.x)/R,vec2(.9995));
+      vec3 c=texture(A,q).rgb;s+=c;float l=L(c);l1+=l;l2+=l*l;}
+    s/=64.;l1/=64.;l2/=64.;o=vec4(s,clamp(sqrt(max(l2-l1*l1,0.))*4.,0.,1.));}`,
+
+  // Smoothing bilateral satu arah (S = arah dalam px, P = sensitivitas warna)
+  bilateral: `void main(){vec3 c0=texture(A,v).rgb,s=vec3(0);float w=0.;
+    for(int i=-6;i<=6;i++){float f=float(i);vec3 c=texture(A,v+S*f/R).rgb,d=c-c0;
+      float k=exp(-f*f/16.)*exp(-dot(d,d)*P);s+=c*k;w+=k;}o=vec4(s/w,1.);}`,
+
+  // Kuwahara empat kuadran: memilih area paling rata, kesan sapuan kuas
+  kuwahara: `void main(){vec3 best=vec3(0);float bv=1e9;
+    for(int q=0;q<4;q++){vec2 d=vec2((q&1)==0?-1.:1.,q<2?-1.:1.);vec3 m=vec3(0),m2=vec3(0);
+      for(int y=0;y<5;y++)for(int x=0;x<5;x++){vec3 c=texture(A,v+d*vec2(x,y)*S.x/R).rgb;m+=c;m2+=c*c;}
+      m/=25.;m2=abs(m2/25.-m*m);float s=m2.r+m2.g+m2.b;if(s<bv){bv=s;best=m;}}o=vec4(best,1.);}`,
+
+  // Gaussian 13 tap
+  blur: `void main(){vec3 s=vec3(0);float w=0.;for(int i=-6;i<=6;i++){float f=float(i),k=exp(-f*f/12.);
+    s+=texture(A,v+S*f/R).rgb*k;w+=k;}o=vec4(s/w,1.);}`,
+  bright: `void main(){vec3 c=texture(A,v).rgb;float l=max(max(c.r,c.g),c.b);o=vec4(c*smoothstep(P,1.,l),1.);}`,
+  copy: `void main(){o=vec4(texture(A,v).rgb,1.);}`,
+
+  // GAYA 1. Voxel: sel adaptif, kuantisasi, bevel kubus, bayangan antar blok
+  voxel: `vec3 cell(vec2 p,out float s,out vec2 id){vec4 c=texelFetch(B,clamp(ivec2(p/S.x),ivec2(0),textureSize(B,0)-1),0);
+      s=S.x;id=floor(p/s);if(c.a>.30){s=S.x*.5;id=floor(p/s);c=texelFetch(C,clamp(ivec2(p/s),ivec2(0),textureSize(C,0)-1),0);}return c.rgb;}
+    void main(){vec2 p=v*R;float s,s2;vec2 id,i2;vec3 c=cell(p,s,id);vec2 f=fract(p/s);float h=L(c);
+      float hl=L(cell(p+vec2(-s,0),s2,i2)),hu=L(cell(p+vec2(0,s),s2,i2));
+      c=sat(c,1.22);c=c*vec3(1.05,1.03,.98)+vec3(.015,.02,.03);
+      float l=max(L(c),.02),q=(floor(l*11.)+.5)/11.;c*=q/l;c=floor(c*15.+.5)/15.;
+      float tx=hash(id*7.+floor(f*6.));vec3 b=c*(.90+.19*tx);
+      float dl=f.x,dr=1.-f.x,db=f.y,dt=1.-f.y,m=min(min(dl,dr),min(db,dt)),bw=.13;
+      if(m<bw){float k=m==dt?.34:m==dl?.17:m==dr?-.20:-.36;b=c*(1.+k)+max(k,0.)*.10;}
+      b*=1.-clamp((hl-h)*2.2,0.,.55)*smoothstep(.5,0.,dl);
+      b*=1.-clamp((hu-h)*2.2,0.,.60)*smoothstep(.55,0.,dt);
+      b*=mix(.62,1.,smoothstep(0.,.035,m));o=vec4(clamp(b,0.,1.),1.);}`,
+
+  // GAYA 2. Anime: cel lembut, outline hangat Sobel, grading pastel, tekstur kertas
+  anime: `void main(){vec3 c=texture(A,v).rgb;vec2 g;float e=sobel(A,v,vec2(1.5*U)/R,g);
+      float l=L(c),b=l*6.,q=(floor(b)+smoothstep(.3,.7,fract(b)))/6.;c*=mix(1.,(q+.05)/(l+.05),.6);
+      c=sat(c,1.32);c=c*.84+.125;
+      c=mix(c,c*vec3(.84,.94,1.12)+vec3(.015,.03,.07),(1.-smoothstep(0.,.55,l))*.85);
+      c=mix(c,vec3(1.,.97,.88),smoothstep(.62,1.,l)*.42);
+      float ln=smoothstep(.34,.95,e);c=mix(c,c*vec3(.40,.25,.22),ln*.85);
+      vec2 p=v*R/U;c*=.975+.05*fbm(p*.09)+.018*(noise(p*.8)-.5);o=vec4(clamp(c,0.,1.),1.);}`,
+
+  // GAYA 3. Kartun 3D: normal dari luma halus, kontras mikro, rim light, specular
+  toon: `void main(){vec3 c=texture(A,v).rgb,bl=texture(B,v).rgb;float l0=L(c);
+      vec2 e=vec2(5.*U)/R;float x1=L(texture(C,v+vec2(e.x,0)).rgb),x0=L(texture(C,v-vec2(e.x,0)).rgb),
+        y1=L(texture(C,v+vec2(0,e.y)).rgb),y0=L(texture(C,v-vec2(0,e.y)).rgb);
+      vec3 n=normalize(vec3(-(x1-x0),-(y1-y0),.16));
+      c*=1.+clamp((l0-L(bl))*.75/(l0+.12),-.30,.30);float df=dot(n,normalize(vec3(-.45,.65,.62)));c*=mix(.72,1.10,smoothstep(.05,1.,df));
+      c=sat(c,1.14);c=mix(c,c*vec3(1.12,.90,.88)+vec3(.035,.0,.02),1.-smoothstep(.0,.45,l0));
+      c=mix(c,c*c*(3.-2.*c),.40);c=c/(1.+max(c-.72,0.)*.55);
+      float rim=pow(clamp(1.-n.z,0.,1.),1.15)*clamp(dot(normalize(n.xy+1e-4),normalize(vec2(.85,.5))),0.,1.);
+      c+=vec3(1.,.56,.22)*rim*.80;
+      float sp=pow(max(dot(n,normalize(vec3(-.35,.5,1.))),0.),42.);c+=vec3(1.,.96,.9)*sp*.13*smoothstep(.25,.8,l0);
+      vec2 d=v-.5;c*=mix(1.,.62,smoothstep(.16,.62,dot(d,d)*1.5));o=vec4(clamp(c,0.,1.),1.);}`,
+
+  // GAYA 4. Pixel art: menampilkan grid hasil dithering CPU dengan sampling nearest
+  pixel: `void main(){o=vec4(texelFetch(B,clamp(ivec2(v*R/S.x),ivec2(0),textureSize(B,0)-1),0).rgb,1.);}`,
+
+  // GAYA 5. Claymation: plateau midtone, sidik jari, cahaya studio
+  clay: `float fp(vec2 p){vec2 g=floor(p/150.),b=g*150.+vec2(hash(g),hash(g+9.))*150.;vec2 d=p-b;
+        d+=14.*vec2(noise(p*.03),noise(p*.03+7.));float a=hash(g+3.)*6.28;d*=mat2(cos(a),-sin(a),sin(a),cos(a));
+        float r=length(d*vec2(1.,.72));return sin(r*.95)*smoothstep(66.,24.,r)*step(.45,hash(g+5.));}
+    float pl(float l){float b=l*6.;return (floor(b)+smoothstep(.25,.75,fract(b)))/6.;}
+    float H(vec2 u){vec2 p=u*R/U;float l=L(texture(B,u).rgb);
+        return pl(l)*20.+fbm(p*.016)*9.+noise(p*.05)*1.5+noise(p*.30)*.30+fp(p)*.42;}
+    void main(){vec2 e=vec2(1.6*U)/R;float h=H(v);vec3 n=normalize(vec3(h-H(v+vec2(e.x,0)),h-H(v+vec2(0,e.y)),1.7));
+      vec3 c=texture(A,v).rgb;float l=L(c),q=pl(l);c*=mix(1.,(q+.06)/(l+.06),.8);
+      c=sat(c,1.12);c=mix(c,vec3(.80,.62,.48)*(.35+L(c)),.14);c=c*.86+.055;
+      float df=max(dot(n,normalize(vec3(-.5,.62,.60))),0.);c*=.50+.92*df;
+      c+=vec3(.9,.75,.6)*pow(df,16.)*.055;vec2 p=v*R/U;c*=.965+.07*noise(p*.9);
+      vec2 d=v-vec2(.5,.52);float vg=smoothstep(.10,.60,dot(d,d)*1.6);c=mix(c,c*vec3(.62,.44,.33),vg);
+      o=vec4(clamp(c*1.08,0.,.97),1.);}`,
+
+  // GAYA 6. Cyberpunk: peta tepi neon dua warna, lalu komposit gelap dan scanline
+  neon: `void main(){vec2 g;float e=sobel(A,v,vec2(1.7*U)/R,g);e=smoothstep(.42,1.5,e);
+      float k=smoothstep(-.35,.35,g.x*1.4+g.y*.5+(v.x-.5)*.5+(noise(v*R/U*.006)-.5)*.9);
+      o=vec4(mix(vec3(1.,.36,.02),vec3(.03,.86,1.),k)*e,1.);}`,
+  cyber: `void main(){vec2 p=v*R;vec3 ph=texture(A,v).rgb,ce=texelFetch(B,clamp(ivec2(p/S.x),ivec2(0),textureSize(B,0)-1),0).rgb;
+      vec2 f=fract(p/S.x);float m=min(min(f.x,1.-f.x),min(f.y,1.-f.y));
+      vec3 c=mix(ph,ce,.72);float l=mix(L(c),max(c.r,max(c.g,c.b)),.45);
+      vec3 duo=mix(vec3(.012,.012,.045),mix(vec3(.12,.04,.30),vec3(.30,.13,.50),smoothstep(.35,.95,l)),smoothstep(.04,.9,l));
+      vec3 b=mix(duo,sat(c,1.7)*l*.62,.45);b*=pow(l,.55)*.88;b+=vec3(.010,.008,.030);
+      float ed=m<.09?(f.y>.5||f.x<.5?1.34:.60):1.;b*=ed;
+      vec3 e=texture(C,v).rgb,g1=texture(D,v).rgb;
+      b+=e*.95+g1*1.15;b+=e*e*.35;
+      b*=.90+.10*sin(p.y/U*2.094);vec2 d=v-.5;b*=1.-smoothstep(.2,.75,dot(d,d)*1.7)*.55;
+      o=vec4(clamp(b,0.,1.),1.);}`,
+
+  // Komposit akhir: bloom mode screen dan campuran intensitas (P = glow, K = intensitas)
+  final: `void main(){vec3 a=texture(A,v).rgb,s=texture(B,v).rgb,b=texture(C,v).rgb*P;
+      s=1.-(1.-s)*(1.-clamp(b,0.,1.));o=vec4(mix(a,s,K),1.);}`
+};
+
+/* Palet retro terkurasi: 8 ramp hue x 5 tingkat, 8 abu netral, dan 6 rona kulit. */
+const PALETTE = [
+  '1a1423','2b2238','433a55','665f7d','8f8ba3','b9b8c8','dedee6','fbf8ef',
+  '3a0f1d','74192b','b52d33','e2523d','f58a6b', '4a1f14','8a3b1c','c9652a','ee9a3a','fbcf6a',
+  '4b3a12','85701f','bfa630','e6d64a','f8f2a0', '12301f','1f5a30','3a8a3c','71b84a','b6e07a',
+  '0d3238','146066','1f9490','56c6b4','a8ecd8', '10204d','1b4490','2f78cf','5cb0ee','abe0fb',
+  '271750','4a2c8f','7a4cc6','ab84e8','d9c2f8', '4a1244','8c2470','c9489a','ee86bf','fbc6dc',
+  '5b3425','8d5a3f','b98058','d9a678','efcaa0','fae6cb'
+].map(h => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]);
+
+const Engine = {
+  gl: null, canvas: null, prog: {}, pending: {}, targets: new Map(), src: null, srcKey: null, gpu: 'Tidak diketahui', maxTex: 4096, lost: false,
+
+  init() {
+    this.canvas = document.createElement('canvas');
+    this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; setStatus('GPU terputus, memulihkan', 'warn'); });
+    this.canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.setup(); setStatus(); Studio.invalidate(); });
+    this.gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    if (!this.gl) return false;
+    const ext = this.gl.getExtension('WEBGL_debug_renderer_info');
+    const raw = ext ? this.gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : this.gl.getParameter(this.gl.RENDERER);
+    const clean = raw.replace(/\((TM|R)\)/gi, ''), m = /ANGLE \([^,]+,\s*([^,]+?)(?:\s*\(0x|\s+Direct3D|\s+OpenGL|,|\))/.exec(clean);
+    this.gpu = (m ? m[1] : clean).trim();
+    this.setup(); return true;
+  },
+  setup() {
+    const gl = this.gl; this.prog = {}; this.pending = {}; this.targets.clear(); this.src = null; this.srcKey = null;
+    this.maxTex = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 8192);
+    gl.bindVertexArray(gl.createVertexArray());
+    this.vs = this.shader(gl.VERTEX_SHADER, `#version 300 es
+out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0,1);}`);
+  },
+  shader(type, code) {
+    const gl = this.gl, s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('Shader gagal: ' + gl.getShaderInfoLog(s));
+    return s;
+  },
+  /** Memulai kompilasi tanpa menunggu, driver mengerjakannya di thread lain. */
+  start(name) {
+    if (this.pending[name]) return this.pending[name];
+    const gl = this.gl, p = gl.createProgram(), f = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(f, GLSL_HEAD + SHADERS[name]); gl.compileShader(f); gl.attachShader(p, this.vs); gl.attachShader(p, f); gl.linkProgram(p); return this.pending[name] = { p, f };
+  },
+  /** Menyiapkan semua shader secara paralel agar UI tidak membeku. */
+  async warm() {
+    const gl = this.gl, ext = gl.getExtension('KHR_parallel_shader_compile'), all = Object.keys(SHADERS).map(n => this.start(n)); if (!ext) return;
+    for (let n = 0; n < all.length && !gl.isContextLost();) { n = all.filter(a => gl.getProgramParameter(a.p, ext.COMPLETION_STATUS_KHR)).length; setProgress(n / all.length); await nextFrame(); }
+  },
+  program(name) {
+    if (this.prog[name]) return this.prog[name];
+    const gl = this.gl, { p, f } = this.start(name);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`Shader ${name} gagal: ` + (gl.getShaderInfoLog(f) || gl.getProgramInfoLog(p)));
+    const loc = {}; for (const n of ['A', 'B', 'C', 'D', 'R', 'S', 'U', 'K', 'P', 'Q']) loc[n] = gl.getUniformLocation(p, n);
+    return this.prog[name] = { p, loc };
+  },
+  texParams(filter) {
+    const gl = this.gl;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter === gl.NEAREST ? filter : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  },
+  target(name, w, h) {
+    const gl = this.gl; let t = this.targets.get(name);
+    if (t && t.w === w && t.h === h) return t;
+    if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); }
+    t = { w, h, tex: gl.createTexture(), fbo: gl.createFramebuffer() };
+    gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); this.texParams(gl.LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
+    this.targets.set(name, t); return t;
+  },
+  /** Menjalankan satu lintasan. inputs: tekstur A..D. u: uniform. out null berarti ke canvas. */
+  pass(name, inputs, out, u = {}) {
+    const gl = this.gl, { p, loc } = this.program(name);
+    gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.fbo : null);
+    const w = out ? out.w : this.canvas.width, h = out ? out.h : this.canvas.height; gl.viewport(0, 0, w, h);
+    inputs.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.tex); const l = loc['ABCD'[i]]; if (l) gl.uniform1i(l, i); });
+    const R = u.R || [w, h], S = u.S || [0, 0], Q = u.Q || [0, 0, 0];
+    if (loc.R) gl.uniform2f(loc.R, R[0], R[1]); if (loc.S) gl.uniform2f(loc.S, S[0], S[1]); if (loc.Q) gl.uniform3f(loc.Q, Q[0], Q[1], Q[2]);
+    if (loc.U) gl.uniform1f(loc.U, u.U || 1); if (loc.K) gl.uniform1f(loc.K, u.K || 0); if (loc.P) gl.uniform1f(loc.P, u.P || 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); return out;
+  },
+  upload(canvas, key) {
+    const gl = this.gl; if (this.srcKey === key && this.src) return this.src;
+    if (this.src) gl.deleteTexture(this.src.tex);
+    const tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D); this.texParams(gl.LINEAR_MIPMAP_LINEAR);
+    this.srcKey = key; return this.src = { tex, w: canvas.width, h: canvas.height };
+  },
+
+  /** Floyd-Steinberg serpentine ke palet retro. Berjalan di CPU pada grid kecil. */
+  dither(t) {
+    const gl = this.gl, { w, h } = t, px = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const f = new Float32Array(w * h * 3); for (let i = 0; i < w * h; i++) { f[i * 3] = px[i * 4]; f[i * 3 + 1] = px[i * 4 + 1]; f[i * 3 + 2] = px[i * 4 + 2]; }
+    const N = PALETTE.length, amt = .62;
+    for (let yy = 0; yy < h; yy++) {
+      const y = h - 1 - yy, rev = yy & 1; // baris GL tersusun dari bawah
+      for (let xx = 0; xx < w; xx++) {
+        const x = rev ? w - 1 - xx : xx, dir = rev ? -1 : 1, i = (y * w + x) * 3;
+        const r = clamp(f[i], 0, 255), g = clamp(f[i + 1], 0, 255), b = clamp(f[i + 2], 0, 255);
+        let bi = 0, bd = 1e12;
+        for (let k = 0; k < N; k++) { // jarak "redmean", mendekati persepsi mata
+          const c = PALETTE[k], rm = (r + c[0]) / 2, dr = r - c[0], dg = g - c[1], db = b - c[2];
+          const d = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; if (d < bd) { bd = d; bi = k; }
+        }
+        const c = PALETTE[bi], j = i / 3 * 4; px[j] = c[0]; px[j + 1] = c[1]; px[j + 2] = c[2];
+        const er = (r - c[0]) * amt, eg = (g - c[1]) * amt, eb = (b - c[2]) * amt;
+        const add = (X, Y, q) => { if (X < 0 || X >= w || Y < 0) return; const n = (Y * w + X) * 3; f[n] += er * q; f[n + 1] += eg * q; f[n + 2] += eb * q; };
+        add(x + dir, y, 7 / 16); add(x - dir, y - 1, 3 / 16); add(x, y - 1, 5 / 16); add(x + dir, y - 1, 1 / 16);
+      }
+    }
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  },
+
+  /** Render lengkap. Mengembalikan canvas GL, harus langsung disalin oleh pemanggil. */
+  render({ source, key, w, h, style, params, scale = 1 }) {
+    const gl = this.gl; if (!gl || this.lost || gl.isContextLost()) throw new Error('GPU belum siap');
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+    const U = Math.min(w, h) / 1080 * scale, k = params.detail / 100, T = (n, d = 1) => this.target(n, Math.max(1, Math.ceil(w / d)), Math.max(1, Math.ceil(h / d)));
+    const src = this.upload(source, key), adj = this.pass('adjust', [src], T('adj'), { Q: [params.temperature / 50, params.contrast / 50, params.saturation / 100] });
+    const cells = (name, size) => this.pass('cells', [adj], this.target(name, Math.ceil(w / size), Math.ceil(h / size)), { R: [w, h], S: [size, 0] });
+    // Dua lintasan silang yang diulang. Radius r dalam satuan U.
+    const smooth = (inp, r, sig, n = 2) => { let t = inp; for (let i = 0; i < n; i++) { t = this.pass('bilateral', [t], T('s1'), { S: [r * U / 6, 0], P: sig }); t = this.pass('bilateral', [t], T('s2'), { S: [0, r * U / 6], P: sig }); } return t; };
+    const blur = (inp, name, d, r) => { let t = this.pass('copy', [inp], T(name + 'a', d)); for (const m of [1, .55]) { t = this.pass('blur', [t], T(name + 'b', d), { S: [r * U * m / 6 / d, 0] }); t = this.pass('blur', [t], T(name + 'a', d), { S: [0, r * U * m / 6 / d] }); } return t; };
+    let out;
+    switch (style) {
+      case 'voxel': { const s = Math.max(4, Math.round(lerp(18, 66, k) * U / 2) * 2); out = this.pass('voxel', [adj, cells('c1', s), cells('c2', s / 2)], T('out'), { S: [s, 0], U }); break; }
+      case 'anime': { let t = smooth(adj, lerp(7, 24, k), 26); t = this.pass('kuwahara', [t], T('kw'), { S: [Math.max(.6, lerp(.8, 2.3, k) * U), 0] }); out = this.pass('anime', [t], T('out'), { U }); break; }
+      case 'toon': { const t = smooth(adj, lerp(10, 32, k), 15, 3); const mid = blur(t, 'mid', 4, 60), hgt = blur(t, 'hgt', 2, lerp(8, 20, k)); out = this.pass('toon', [t, mid, hgt], T('out'), { U }); break; }
+      case 'pixel': { const s = Math.max(2, Math.round(lerp(3, 14, k) * U)); const c = cells('px', s); this.dither(c); out = this.pass('pixel', [adj, c], T('out'), { S: [s, 0] }); break; }
+      case 'clay': { let t = smooth(adj, lerp(12, 34, k), 11, 2); t = this.pass('kuwahara', [t], T('kw'), { S: [Math.max(.8, lerp(1.4, 4.2, k) * U), 0] }); const hgt = blur(t, 'hgt', 2, lerp(9, 18, k)); out = this.pass('clay', [t, hgt], T('out'), { U }); break; }
+      case 'cyber': { const s = Math.max(3, Math.round(lerp(9, 40, k) * U)); const sm = smooth(adj, 9, 20, 1); const e = this.pass('neon', [sm], T('neon'), { U }); const g = blur(e, 'ng', 4, 46); out = this.pass('cyber', [adj, cells('c1', s), e, g], T('out'), { S: [s, 0], U }); break; }
+      default: out = adj; // hasil AI: hanya koreksi warna dan bloom
+    }
+    const br = this.pass('bright', [out], T('br', 4), { P: style === 'cyber' ? .35 : .58 }), bloom = blur(br, 'bl', 4, 90);
+    this.pass('final', [adj, out, bloom], null, { P: params.glow / 100 * 1.5, K: params.intensity / 100 });
+    return this.canvas;
+  },
+  /** Menunggu GPU selesai agar waktu render yang ditampilkan jujur. */
+  finish() { const gl = this.gl, b = new Uint8Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); },
+  /** Membebaskan memori GPU besar setelah ekspor. */
+  trim() { const gl = this.gl; if (!gl) return; for (const t of this.targets.values()) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } this.targets.clear(); }
+};
+
+/* =====================================================================
+   MODUL 4. FOTO CONTOH PROSEDURAL (Canvas, bebas CORS)
+   ===================================================================== */
+const Samples = {
+  list: [['tropis', 'Pantai tropis'], ['karakter', 'Petualang'], ['kota', 'Kota senja'], ['danau', 'Danau pegunungan']],
+  draw(id, w = 1920, h = 1280) {
+    const c = makeCanvas(w, h), x = c.getContext('2d'); x.scale(w / 1920, h / 1280); this[id](x); return c;
+  },
+  grad(x, x0, y0, x1, y1, ...s) { const g = x.createLinearGradient(x0, y0, x1, y1); s.forEach((v, i) => g.addColorStop(i / (s.length - 1), v)); return g; },
+  glow(x, cx, cy, r, col) { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); },
+  cloud(x, cx, cy, s, a = .9, n = 0) { for (let i = 0; i < 16; i++) { const px = cx + (rnd(i, n) - .5) * 330 * s, py = cy + (rnd(i, n + 1) - .5) * 60 * s, r = (34 + rnd(i, n + 2) * 58) * s; const g = x.createRadialGradient(px - r * .2, py - r * .35, r * .1, px, py, r); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.7, `rgba(236,240,250,${a * .7})`); g.addColorStop(1, 'rgba(220,230,245,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); } },
+  ridge(x, y, amp, col, seed, step = 24) { x.fillStyle = col; x.beginPath(); x.moveTo(0, 1280); for (let i = 0; i <= 1920; i += step) x.lineTo(i, y - amp * (.5 * Math.sin(i * .0031 + seed) + .3 * Math.sin(i * .0083 + seed * 2.3) + .2 * Math.sin(i * .021 + seed * 4.1) + .1 * rnd(i, seed))); x.lineTo(1920, 1280); x.fill(); },
+  palm(x, bx, by, s, lean) {
+    const tx = bx + lean * s, ty = by - 620 * s; x.lineCap = 'round';
+    for (let i = 0; i < 40; i++) { const t = i / 39, px = bx + (tx - bx) * t * t, py = lerp(by, ty, t); x.fillStyle = i % 2 ? '#8a5a34' : '#6d4325'; x.beginPath(); x.ellipse(px, py, (30 - 14 * t) * s, 12 * s, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,214,150,.28)'; x.fillRect(px - (26 - 12 * t) * s, py - 5 * s, 10 * s, 8 * s); }
+    for (let k = 0; k < 11; k++) { const a = -Math.PI * (k / 10) + (rnd(k, 3) - .5) * .25, len = (330 + rnd(k, 5) * 90) * s, ex = tx + Math.cos(a) * len, ey = ty + Math.sin(a) * len * .55 + 130 * s; const mx = tx + Math.cos(a) * len * .5, my = ty + Math.sin(a) * len * .75 - 60 * s;
+      for (let i = 0; i < 46; i++) { const t = i / 45, qx = (1 - t) * (1 - t) * tx + 2 * (1 - t) * t * mx + t * t * ex, qy = (1 - t) * (1 - t) * ty + 2 * (1 - t) * t * my + t * t * ey, l = (1 - Math.abs(t - .4) * 1.2) * 78 * s; x.strokeStyle = ['#1f6b35', '#2f8f3f', '#57b148'][(k + (i & 1)) % 3]; x.lineWidth = 7 * s; x.beginPath(); x.moveTo(qx, qy); x.lineTo(qx - 14 * s, qy + l); x.moveTo(qx, qy); x.lineTo(qx + 20 * s * Math.sign(Math.cos(a) || 1), qy + l * .7); x.stroke(); } }
+    for (let i = 0; i < 4; i++) { x.fillStyle = '#5b3a1e'; x.beginPath(); x.arc(tx + (i - 1.5) * 28 * s, ty + 24 * s + (i % 2) * 14 * s, 23 * s, 0, 7); x.fill(); }
+  },
+  tropis(x) {
+    x.fillStyle = this.grad(x, 0, 0, 0, 720, '#1c7fd6', '#6cc4f2', '#fde9bf'); x.fillRect(0, 0, 1920, 720);
+    this.glow(x, 1360, 420, 620, 'rgba(255,236,170,.85)'); x.fillStyle = '#fffbe6'; x.beginPath(); x.arc(1360, 420, 74, 0, 7); x.fill();
+    this.cloud(x, 420, 210, 1.5, .95, 1); this.cloud(x, 980, 140, 1, .85, 5); this.cloud(x, 1700, 230, 1.25, .9, 9);
+    this.ridge(x, 690, 120, '#5a8fae', 1.4); this.ridge(x, 712, 60, '#2f7a63', 3.7, 12);
+    x.fillStyle = this.grad(x, 0, 690, 0, 980, '#0f86b8', '#25b9c4', '#8fe9d6'); x.fillRect(0, 690, 1920, 330);
+    for (let i = 0; i < 190; i++) { const y = 700 + Math.pow(rnd(i, 2), 1.5) * 280, near = (y - 690) / 300; x.fillStyle = `rgba(255,255,255,${.12 + .4 * rnd(i, 4)})`; const px = i < 80 ? 1360 + (rnd(i, 7) - .5) * (120 + 420 * near) : rnd(i, 7) * 1920; x.fillRect(px, y, 24 + near * 130 * rnd(i, 9), 2 + near * 5); }
+    x.fillStyle = this.grad(x, 0, 930, 0, 1280, '#f9e3ae', '#eab876', '#c98a4c'); x.beginPath(); x.moveTo(0, 1010); x.bezierCurveTo(500, 900, 900, 1060, 1300, 970); x.bezierCurveTo(1600, 910, 1800, 960, 1920, 940); x.lineTo(1920, 1280); x.lineTo(0, 1280); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,.9)'; x.lineWidth = 12; x.beginPath(); x.moveTo(0, 1006); x.bezierCurveTo(500, 896, 900, 1056, 1300, 966); x.bezierCurveTo(1600, 906, 1800, 956, 1920, 936); x.stroke();
+    for (let i = 0; i < 900; i++) { x.fillStyle = rnd(i, 1) > .5 ? 'rgba(120,70,30,.20)' : 'rgba(255,245,210,.32)'; x.fillRect(rnd(i, 2) * 1920, 1040 + rnd(i, 3) * 240, 4, 3); }
+    // payung, kursi pantai, dan perahu
+    x.fillStyle = '#7a4a26'; x.save(); x.translate(1180, 1150); x.rotate(.1); x.fillRect(-7, -330, 14, 340); for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? '#fff4e2' : '#e8412f'; x.beginPath(); x.moveTo(0, -370); x.arc(0, -240, 210, Math.PI * (1 + i / 6), Math.PI * (1 + (i + 1) / 6)); x.fill(); } x.restore();
+    x.fillStyle = '#2374c7'; x.beginPath(); x.moveTo(1240, 1160); x.lineTo(1480, 1160); x.lineTo(1580, 1050); x.lineTo(1610, 1062); x.lineTo(1500, 1190); x.lineTo(1240, 1190); x.fill(); x.fillStyle = '#fff'; x.fillRect(1260, 1190, 14, 46); x.fillRect(1470, 1190, 14, 46);
+    x.fillStyle = '#b9402b'; x.beginPath(); x.moveTo(700, 800); x.quadraticCurveTo(810, 870, 950, 796); x.lineTo(920, 846); x.lineTo(730, 846); x.fill(); x.fillStyle = '#fff6df'; x.beginPath(); x.moveTo(815, 795); x.lineTo(815, 600); x.lineTo(930, 775); x.fill(); x.fillStyle = '#f29b38'; x.beginPath(); x.moveTo(803, 795); x.lineTo(803, 640); x.lineTo(720, 780); x.fill();
+    this.palm(x, 250, 1200, 1.28, 210); this.palm(x, 70, 1240, 1, -20);
+  },
+  karakter(x) {
+    x.fillStyle = this.grad(x, 0, 0, 0, 1280, '#7ad0f0', '#c9efe6', '#f7efc6'); x.fillRect(0, 0, 1920, 1280);
+    this.glow(x, 420, 260, 560, 'rgba(255,248,210,.9)'); this.cloud(x, 1500, 210, 1.6, .95, 3); this.cloud(x, 350, 330, 1.05, .85, 8);
+    this.ridge(x, 820, 150, '#8cbfc4', 2.1); this.ridge(x, 930, 110, '#5fa27c', 4.4); this.ridge(x, 1040, 70, '#3f8a4b', 5.2, 10);
+    for (let i = 0; i < 46; i++) { const px = rnd(i, 3) * 1920, py = 1090 + rnd(i, 5) * 170; x.fillStyle = ['#f7d046', '#ef6f8f', '#ffffff', '#f2913d'][i % 4]; for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(px + Math.cos(k * 1.26) * 11, py + Math.sin(k * 1.26) * 11, 9, 0, 7); x.fill(); } x.fillStyle = '#7b4a12'; x.beginPath(); x.arc(px, py, 7, 0, 7); x.fill(); }
+    const s = x; s.save(); s.translate(960, 0);
+    // ransel dan badan
+    s.fillStyle = '#7a4524'; s.beginPath(); s.roundRect(-250, 820, 500, 420, 90); s.fill();
+    s.fillStyle = this.grad(s, -230, 800, 230, 1280, '#f2703a', '#d9482a', '#9c2c22'); s.beginPath(); s.moveTo(-215, 1290); s.quadraticCurveTo(-255, 850, -80, 800); s.lineTo(80, 800); s.quadraticCurveTo(255, 850, 215, 1290); s.fill();
+    s.fillStyle = '#ffe3a1'; s.fillRect(-14, 830, 28, 460); s.fillStyle = '#5c3218'; s.fillRect(-172, 830, 44, 450); s.fillRect(128, 830, 44, 450);
+    // syal, leher, wajah
+    s.fillStyle = '#d99a6c'; s.fillRect(-62, 730, 124, 110); s.fillStyle = '#2c8f9b'; s.beginPath(); s.ellipse(0, 818, 160, 58, 0, 0, 7); s.fill(); s.fillStyle = '#1f6d79'; s.beginPath(); s.roundRect(50, 820, 86, 210, 26); s.fill();
+    const f = s.createRadialGradient(-80, 480, 40, 0, 560, 330); f.addColorStop(0, '#ffdcb4'); f.addColorStop(.6, '#f2b98a'); f.addColorStop(1, '#c9835a');
+    s.fillStyle = '#e0a176'; s.beginPath(); s.ellipse(-232, 575, 42, 62, 0, 0, 7); s.ellipse(232, 575, 42, 62, 0, 0, 7); s.fill();
+    s.fillStyle = f; s.beginPath(); s.ellipse(0, 560, 232, 258, 0, 0, 7); s.fill();
+    s.fillStyle = '#3a2117'; s.beginPath(); s.moveTo(-246, 560); s.quadraticCurveTo(-270, 300, 0, 290); s.quadraticCurveTo(270, 300, 246, 560); s.quadraticCurveTo(205, 455, 120, 436); s.quadraticCurveTo(40, 500, -60, 442); s.quadraticCurveTo(-190, 460, -246, 560); s.fill();
+    for (const e of [-88, 88]) { s.fillStyle = '#fff'; s.beginPath(); s.ellipse(e, 590, 47, 54, 0, 0, 7); s.fill(); const g = s.createRadialGradient(e, 606, 4, e, 596, 36); g.addColorStop(0, '#5fc06a'); g.addColorStop(1, '#1c5a3c'); s.fillStyle = g; s.beginPath(); s.arc(e + 3, 596, 33, 0, 7); s.fill(); s.fillStyle = '#0f1512'; s.beginPath(); s.arc(e + 3, 596, 17, 0, 7); s.fill(); s.fillStyle = '#fff'; s.beginPath(); s.arc(e - 9, 582, 10, 0, 7); s.fill(); s.strokeStyle = '#3a2117'; s.lineWidth = 13; s.lineCap = 'round'; s.beginPath(); s.arc(e, 570, 62, Math.PI * 1.24, Math.PI * 1.76); s.stroke(); }
+    s.fillStyle = 'rgba(232,110,90,.38)'; s.beginPath(); s.ellipse(-140, 678, 44, 26, 0, 0, 7); s.ellipse(140, 678, 44, 26, 0, 0, 7); s.fill();
+    s.fillStyle = '#d58d62'; s.beginPath(); s.ellipse(0, 656, 22, 15, 0, 0, 7); s.fill();
+    s.fillStyle = '#8c2c2a'; s.beginPath(); s.moveTo(-72, 706); s.quadraticCurveTo(0, 806, 72, 706); s.quadraticCurveTo(0, 728, -72, 706); s.fill(); s.fillStyle = '#fff'; s.beginPath(); s.moveTo(-56, 714); s.quadraticCurveTo(0, 744, 56, 714); s.quadraticCurveTo(0, 730, -56, 714); s.fill();
+    // topi penjelajah
+    s.fillStyle = '#b98a45'; s.beginPath(); s.ellipse(0, 392, 372, 66, 0, 0, 7); s.fill(); s.fillStyle = this.grad(s, -200, 150, 200, 390, '#e2bb70', '#c7964c', '#94682c'); s.beginPath(); s.moveTo(-214, 388); s.quadraticCurveTo(-216, 150, 0, 158); s.quadraticCurveTo(216, 150, 214, 388); s.quadraticCurveTo(0, 440, -214, 388); s.fill(); s.fillStyle = '#6e3b1d'; s.beginPath(); s.moveTo(-215, 340); s.quadraticCurveTo(0, 400, 215, 340); s.lineTo(214, 388); s.quadraticCurveTo(0, 440, -214, 388); s.fill();
+    s.restore();
+  },
+  kota(x) {
+    x.fillStyle = this.grad(x, 0, 0, 0, 900, '#20174d', '#8b3a7c', '#f2764a', '#fdc77a'); x.fillRect(0, 0, 1920, 1280);
+    this.glow(x, 960, 760, 720, 'rgba(255,205,120,.9)'); x.fillStyle = '#fff0c4'; x.beginPath(); x.arc(960, 740, 96, 0, 7); x.fill();
+    for (let i = 0; i < 9; i++) { x.fillStyle = `rgba(255,160,130,${.12 + .05 * (i % 3)})`; x.beginPath(); x.ellipse(rnd(i, 1) * 1920, 200 + rnd(i, 2) * 380, 220 + rnd(i, 3) * 260, 16 + rnd(i, 4) * 20, 0, 0, 7); x.fill(); }
+    [['#6d3a72', 26, 520, 330], ['#3f2458', 20, 420, 420], ['#1d1636', 13, 300, 620]].forEach(([col, n, top, hh], L) => {
+      for (let i = 0; i < n; i++) { const bw = 1920 / n * 1.12, bx = i * 1920 / n - 20; const mid = Math.abs((bx + bw / 2) / 1920 - .5); const y = top + 330 - hh * (rnd(i, L + 11) * .7 + mid * .9) + 60 * L; x.fillStyle = col; x.fillRect(bx, y, bw * .93, 1000 - y);
+        if (rnd(i, 40) > .6) x.fillRect(bx + bw * .45, y - 70, 6, 72);
+        if (L) for (let wy = y + 24; wy < 950; wy += 34 + L * 7) for (let wx = bx + 12; wx < bx + bw * .85 - 14; wx += 26 + L * 9) if (rnd(wx, wy) > .47) { x.fillStyle = ['#ffd27a', '#ffb050', '#8fe3ff', '#ffe9b8'][Math.floor(rnd(wy, wx) * 4)]; x.globalAlpha = .55 + .45 * rnd(wx, 9); x.fillRect(wx, wy, 11 + L * 4, 15 + L * 5); x.globalAlpha = 1; } } });
+    x.fillStyle = this.grad(x, 0, 940, 0, 1280, '#2c2048', '#15112b'); x.fillRect(0, 940, 1920, 340);
+    x.fillStyle = '#0f0d1f'; x.beginPath(); x.moveTo(820, 940); x.lineTo(1100, 940); x.lineTo(1840, 1280); x.lineTo(80, 1280); x.fill(); x.fillStyle = '#ffd27a'; for (let i = 0; i < 7; i++) { const y = 955 + i * i * 7.5, w = 5 + i * 4; x.beginPath(); x.moveTo(960 - w / 2, y); x.lineTo(960 + w / 2, y); x.lineTo(960 + w * .7, y + 12 + i * 7); x.lineTo(960 - w * .7, y + 12 + i * 7); x.fill(); }
+    for (let i = 0; i < 130; i++) { const px = rnd(i, 21) * 1920, y = 960 + rnd(i, 22) * 300; x.fillStyle = ['rgba(255,176,80,.30)', 'rgba(143,227,255,.24)', 'rgba(255,90,140,.24)'][i % 3]; x.fillRect(px, y, 5, 20 + rnd(i, 23) * 80); }
+    // mobil dengan lampu belakang
+    x.fillStyle = '#c42a3d'; x.beginPath(); x.roundRect(1130, 1090, 330, 110, 26); x.fill(); x.fillStyle = '#8f1b30'; x.beginPath(); x.roundRect(1180, 1024, 230, 90, 30); x.fill(); x.fillStyle = '#8fd4ee'; x.beginPath(); x.roundRect(1200, 1038, 190, 56, 18); x.fill(); x.fillStyle = '#0b0913'; x.beginPath(); x.ellipse(1190, 1200, 40, 34, 0, 0, 7); x.ellipse(1400, 1200, 40, 34, 0, 0, 7); x.fill(); x.fillStyle = '#ffdd66'; x.fillRect(1142, 1122, 40, 20); x.fillRect(1408, 1122, 40, 20); this.glow(x, 1162, 1132, 90, 'rgba(255,210,90,.7)'); this.glow(x, 1428, 1132, 90, 'rgba(255,210,90,.7)');
+    for (const px of [330, 1650]) { x.fillStyle = '#0d0b1a'; x.fillRect(px, 640, 14, 480); x.fillRect(px - 60, 640, 74, 12); this.glow(x, px - 50, 660, 170, 'rgba(255,225,150,.95)'); }
+  },
+  danau(x) {
+    x.fillStyle = this.grad(x, 0, 0, 0, 700, '#3b8fd0', '#a5d8ee', '#fdf0d8'); x.fillRect(0, 0, 1920, 1280); this.cloud(x, 500, 170, 1.3, .9, 2); this.cloud(x, 1450, 130, 1.5, .9, 6);
+    const mt = (px, py, w, h, a, b) => { x.fillStyle = a; x.beginPath(); x.moveTo(px - w, 760); x.lineTo(px, py); x.lineTo(px + w, 760); x.fill(); x.fillStyle = b; x.beginPath(); x.moveTo(px, py); x.lineTo(px + w, 760); x.lineTo(px + w * .15, 760); x.lineTo(px + w * .08, py + h * .5); x.fill(); x.fillStyle = '#fbfdff'; x.beginPath(); x.moveTo(px, py); x.lineTo(px - w * .30, py + h * .30); x.lineTo(px - w * .16, py + h * .25); x.lineTo(px - w * .06, py + h * .38); x.lineTo(px + w * .08, py + h * .26); x.lineTo(px + w * .18, py + h * .35); x.lineTo(px + w * .30, py + h * .30); x.fill(); };
+    mt(420, 300, 520, 460, '#7f93b3', '#5d7196'); mt(1500, 250, 600, 510, '#7689ad', '#546890'); mt(960, 170, 620, 590, '#6a7fa6', '#465a84');
+    this.ridge(x, 760, 60, '#3f7a56', 2.6, 12);
+    const tree = (px, py, s, col) => { x.fillStyle = '#5a3821'; x.fillRect(px - 8 * s, py - 20 * s, 16 * s, 40 * s); for (let k = 0; k < 4; k++) { x.fillStyle = col[k % 2]; x.beginPath(); x.moveTo(px, py - (290 - k * 62) * s); x.lineTo(px + (46 + k * 20) * s, py - (160 - k * 52) * s); x.lineTo(px - (46 + k * 20) * s, py - (160 - k * 52) * s); x.fill(); } };
+    for (let i = 0; i < 34; i++) tree(i * 60 + rnd(i, 1) * 30, 800 + rnd(i, 2) * 12, .45 + rnd(i, 3) * .22, ['#2c6b45', '#245a3b']);
+    x.fillStyle = this.grad(x, 0, 800, 0, 1200, '#79b9cc', '#3d8fae', '#1b5877'); x.fillRect(0, 806, 1920, 480);
+    x.save(); x.globalAlpha = .33; x.translate(0, 1612); x.scale(1, -1); mt(960, 380, 620, 440, '#516a92', '#3a4f78'); mt(1500, 440, 600, 380, '#516a92', '#3a4f78'); x.restore();
+    for (let i = 0; i < 220; i++) { const y = 815 + rnd(i, 5) * 380; x.fillStyle = `rgba(255,255,255,${.06 + rnd(i, 6) * .26})`; x.fillRect(rnd(i, 7) * 1920, y, 40 + (y - 800) * .5 * rnd(i, 8), 3); }
+    x.fillStyle = this.grad(x, 0, 1080, 0, 1280, '#7fb446', '#3e7a2e'); x.beginPath(); x.moveTo(0, 1090); x.quadraticCurveTo(420, 1050, 760, 1210); x.quadraticCurveTo(1200, 1270, 1920, 1130); x.lineTo(1920, 1280); x.lineTo(0, 1280); x.fill();
+    // pondok kayu dan tenda
+    x.fillStyle = '#8a5230'; x.fillRect(210, 890, 330, 210); for (let i = 0; i < 6; i++) { x.fillStyle = i % 2 ? '#a5683f' : '#7b4727'; x.fillRect(210, 890 + i * 35, 330, 30); } x.fillStyle = '#b63d2c'; x.beginPath(); x.moveTo(170, 900); x.lineTo(375, 750); x.lineTo(580, 900); x.fill(); x.fillStyle = '#d95a3f'; x.beginPath(); x.moveTo(170, 900); x.lineTo(375, 750); x.lineTo(375, 900); x.fill(); x.fillStyle = '#4b2a17'; x.fillRect(340, 980, 74, 120); x.fillStyle = '#ffd97a'; x.fillRect(240, 950, 64, 58); x.fillRect(450, 950, 64, 58);
+    x.fillStyle = '#f0922f'; x.beginPath(); x.moveTo(1180, 1210); x.lineTo(1340, 1010); x.lineTo(1520, 1200); x.fill(); x.fillStyle = '#c86a17'; x.beginPath(); x.moveTo(1340, 1010); x.lineTo(1520, 1200); x.lineTo(1390, 1206); x.fill(); x.fillStyle = '#3a2413'; x.beginPath(); x.moveTo(1290, 1208); x.lineTo(1336, 1070); x.lineTo(1366, 1207); x.fill();
+    tree(80, 1190, 1.5, ['#2f7d43', '#236236']); tree(1760, 1220, 1.7, ['#2f7d43', '#236236']); tree(1620, 1250, 1.1, ['#3a8c4b', '#2b6e3c']);
+  }
+};
+
+/* =====================================================================
+   MODUL 5. PHOTO STUDIO: muat foto, render, viewport, ekspor
+   ===================================================================== */
+const Studio = {
+  before: null, after: null, renderRaf: 0, viewRaf: 0, thumbTimer: 0, photoSeq: 0, sweepT0: 0,
+
+  /** Ukuran output: resolusi asli, minimal sisi pendek 1080, dibatasi memori GPU. */
+  outputSize(w, h) {
+    let k = Math.max(1, 1080 / Math.min(w, h));
+    k = Math.min(k, Math.sqrt(MAX_PIXELS / (w * h)), Engine.maxTex / Math.max(w, h));
+    return [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
+  },
+
+  async validate(file) {
+    const types = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!types.includes(file.type)) throw new Error('Format tidak didukung. Gunakan JPG, PNG, atau WebP.');
+    if (file.size > MAX_FILE) throw new Error(`Ukuran ${fmtSize(file.size)} melebihi batas 20 MB.`);
+    const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const jpg = b[0] === 0xFF && b[1] === 0xD8, png = b[0] === 0x89 && b[1] === 0x50, webp = b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45;
+    if (!(jpg || png || webp)) throw new Error('Isi berkas bukan gambar JPG, PNG, atau WebP yang valid.');
+  },
+  async loadFile(file) {
+    if (!file || StudioState.busy) return;
+    try {
+      await this.validate(file);
+      let bmp; try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { throw new Error('Gambar rusak atau tidak bisa dibaca.'); }
+      const ow = bmp.width, oh = bmp.height, k = Math.min(1, Math.sqrt(MAX_PIXELS / (ow * oh)), Engine.maxTex / Math.max(ow, oh));
+      const c = makeCanvas(ow * k, oh * k), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+      this.setPhoto(c, file.name.replace(/\.[^.]+$/, ''), ow, oh);
+      toast(k < 1 ? `Foto ${fmtDim(ow, oh)} diperkecil ke ${fmtDim(c.width, c.height)} agar muat di memori GPU.` : 'Foto dimuat.', k < 1 ? '' : 'ok');
+      $$('.sample').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    } catch (e) { toast(e.message, 'bad'); }
+  },
+  loadSample(id) {
+    if (StudioState.busy) return;
+    const c = Samples.draw(id); this.setPhoto(c, 'contoh-' + id, c.width, c.height);
+    $$('.sample').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+  },
+  setPhoto(canvas, name, ow, oh) {
+    const s = StudioState, dom = document.createElement('canvas'); dom.width = canvas.width; dom.height = canvas.height; dom.getContext('2d').drawImage(canvas, 0, 0); // canvas DOM tetap di GPU, viewport lebih lancar
+    s.photo = { id: ++this.photoSeq, name: name.slice(0, 60), canvas: dom, w: canvas.width, h: canvas.height, ow, oh }; s.ai = null;
+    this.fit(true); this.invalidate(); this.scheduleThumbs(); Video.invalidate();
+  },
+
+  /** Menjadwalkan render. Banyak input dalam satu frame digabung menjadi satu render. */
+  invalidate() { if (this.renderRaf) return; this.renderRaf = requestAnimationFrame(() => { this.renderRaf = 0; this.render(); }); },
+  source() { const ai = activeAI(), p = StudioState.photo; return ai ? { source: ai.canvas, key: 'ai' + p.id + s_(ai.style), w: ai.canvas.width, h: ai.canvas.height, style: 'none' } : { source: p.canvas, key: 'p' + p.id, w: p.w, h: p.h, style: StudioState.style }; },
+  render() {
+    const s = StudioState; if (!s.photo || !Engine.gl || Engine.lost) return;
+    const src = this.source(), [ow, oh] = this.outputSize(src.w, src.h), k = Math.min(1, 1920 / Math.max(ow, oh)), w = Math.round(ow * k), h = Math.round(oh * k);
+    try {
+      const t0 = performance.now(); const out = Engine.render({ ...src, w, h, params: s.params }); Engine.finish(); const ms = performance.now() - t0;
+      if (!this.after || this.after.width !== w || this.after.height !== h) { this.after = document.createElement('canvas'); this.after.width = w; this.after.height = h; }
+      this.after.getContext('2d').drawImage(out, 0, 0);
+      s.render = { ms, w, h, ow, oh }; this.updateMeta(); this.histogram(); this.draw();
+    } catch (e) { console.error(e); toast('Render gagal: ' + e.message, 'bad'); }
+  },
+  updateMeta() {
+    const { photo: p, render: r } = StudioState;
+    $('#mIn').textContent = fmtDim(p.ow, p.oh); $('#mOut').textContent = fmtDim(r.ow, r.oh); $('#mPrev').textContent = fmtDim(r.w, r.h); $('#mMs').textContent = r.ms.toFixed(1).replace('.', ',') + ' ms';
+  },
+  histogram() {
+    const c = this.hc || (this.hc = document.createElement('canvas')), w = 192, h = Math.max(1, Math.round(192 * this.after.height / this.after.width)); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(this.after, 0, 0, w, h); const d = x.getImageData(0, 0, w, h).data, H = [new Float32Array(64), new Float32Array(64), new Float32Array(64)];
+    for (let i = 0; i < d.length; i += 4) { H[0][d[i] >> 2]++; H[1][d[i + 1] >> 2]++; H[2][d[i + 2] >> 2]++; }
+    const cv = $('#hist'), g = cv.getContext('2d'), W = cv.width, HH = cv.height; g.clearRect(0, 0, W, HH); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(W * i / 4, 0); g.lineTo(W * i / 4, HH); g.stroke(); }
+    const all = [...H[0], ...H[1], ...H[2]].sort((a, b) => a - b), mx = all[Math.floor(all.length * .97)] || 1; g.globalCompositeOperation = 'screen';
+    ['rgba(255,70,60,.72)', 'rgba(60,210,100,.66)', 'rgba(70,130,255,.76)'].forEach((col, k) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, HH); for (let i = 0; i < 64; i++) g.lineTo(i / 63 * W, HH - Math.min(1, Math.sqrt(H[k][i] / mx)) * (HH - 8)); g.lineTo(W, HH); g.fill(); });
+  },
+
+  /** Preview mini tiap gaya, dibuat dari foto aktif oleh engine yang sama. */
+  scheduleThumbs() { clearTimeout(this.thumbTimer); this.thumbTimer = setTimeout(() => this.thumbs(), 160); },
+  thumbs() {
+    const p = StudioState.photo; if (!p || StudioState.busy || !Engine.gl || Engine.lost) return;
+    const w = 288, h = Math.max(1, Math.round(288 * p.h / p.w));
+    for (const [id, st] of Object.entries(STYLES)) { const c = $(`.style[data-id=${id}] canvas`); try { const out = Engine.render({ source: p.canvas, key: 'p' + p.id, w, h, style: id, params: st.def, scale: 2 }); c.width = w; c.height = h; c.getContext('2d').drawImage(out, 0, 0); } catch (e) { return; } }
+  },
+
+  /* ---------- Viewport ---------- */
+  geom() { // letak gambar pada canvas dalam CSS px
+    const cv = $('#view'), W = cv.clientWidth, H = cv.clientHeight, v = StudioState.view, iw = this.after.width, ih = this.after.height;
+    const mob = innerWidth <= 900, padB = mob ? 74 : 76, padT = mob ? 14 : 28, f = Math.min((W - (mob ? 16 : 56)) / iw, (H - padB - padT) / ih), s = f * v.zoom;
+    return { W, H, s, f, w: iw * s, h: ih * s, x: W / 2 + v.x - iw * s / 2, y: (H - padB + padT) / 2 + v.y - ih * s / 2 };
+  },
+  fit(now) { const v = StudioState.view; v.tz = 1; v.tx = v.ty = 0; if (now) { v.zoom = 1; v.x = v.y = 0; } this.draw(); },
+  zoomAt(px, py, k) {
+    const v = StudioState.view, cv = $('#view'), g = this.geom(), nz = clamp(v.tz * k, .5, 12), r = nz / v.tz, cx = cv.clientWidth / 2, cy = g.y + g.h / 2 - v.y;
+    v.tx = (px - cx) * (1 - r) + v.tx * r; v.ty = (py - cy) * (1 - r) + v.ty * r; v.tz = nz; this.draw();
+  },
+  draw() { if (!this.viewRaf && StudioState.tab === 'photo') this.viewRaf = requestAnimationFrame(t => { this.viewRaf = 0; this.paint(t); }); },
+  stop() { cancelAnimationFrame(this.renderRaf); cancelAnimationFrame(this.viewRaf); this.renderRaf = this.viewRaf = 0; if (StudioState.view.sweep) this.sweep(false); },
+  sweep(on) { const v = StudioState.view; v.sweep = on; this.sweepT0 = performance.now() - Math.asin(clamp(v.split * 2 - 1, -1, 1)) * 1100; const b = $('#btnSweep'); b.setAttribute('aria-pressed', String(on)); $('use', b).setAttribute('href', on ? '#i-pause' : '#i-play'); this.draw(); },
+  paint(now) {
+    if (!this.after) return; const s = StudioState, v = s.view, cv = $('#view'), dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr); if (!W || !H) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    let more = false; for (const [a, b, e] of [['zoom', 'tz', .001], ['x', 'tx', .2], ['y', 'ty', .2]]) { if (Math.abs(v[a] - v[b]) > e) { v[a] = lerp(v[a], v[b], .28); more = true; } else v[a] = v[b]; }
+    if (v.sweep) { v.split = .5 + .5 * Math.sin((now - this.sweepT0) / 1100); more = true; }
+    const x = cv.getContext('2d'), g = this.geom(), sx = clamp(g.x + g.w * v.split, 0, g.W); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, g.W, g.H);
+    x.imageSmoothingEnabled = !(s.style === 'pixel' && g.s * dpr > 1); x.imageSmoothingQuality = g.s * dpr < .7 ? 'medium' : 'low';
+    const p = s.photo, ar = g.w / g.h, par = p.w / p.h; let cw = p.w, ch = p.h; if (par > ar) cw = p.h * ar; else ch = p.w / ar;
+    x.save(); x.beginPath(); x.rect(0, 0, sx, g.H); x.clip(); x.drawImage(p.canvas, (p.w - cw) / 2, (p.h - ch) / 2, cw, ch, g.x, g.y, g.w, g.h); x.restore();
+    x.save(); x.beginPath(); x.rect(sx, 0, g.W - sx, g.H); x.clip(); x.drawImage(this.after, g.x, g.y, g.w, g.h); x.restore();
+    if (v.grid) { x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 1; x.beginPath(); for (const t of [1 / 3, 2 / 3]) { x.moveTo(g.x + g.w * t, g.y); x.lineTo(g.x + g.w * t, g.y + g.h); x.moveTo(g.x, g.y + g.h * t); x.lineTo(g.x + g.w, g.y + g.h * t); } x.stroke(); }
+    if (v.safe) drawSafe(x, g);
+    $('#split').style.left = sx + 'px'; $('#split').setAttribute('aria-valuenow', Math.round(v.split * 100)); $('#btnZoom').textContent = Math.round(v.zoom * 100) + '%';
+    $('#chipL').style.opacity = sx > 96 ? 1 : 0; $('#chipR').style.opacity = g.W - sx > 96 ? 1 : 0;
+    if (more) this.draw();
+  },
+  bindView() {
+    const cv = $('#view'), sp = $('#split'), v = StudioState.view, pts = new Map(); let last = null;
+    const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener('wheel', e => { e.preventDefault(); if (this.after) this.zoomAt(...at(e), Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0016))); }, { passive: false });
+    cv.addEventListener('dblclick', e => { if (v.tz > 1.05) this.fit(); else this.zoomAt(...at(e), 2.5); });
+    cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, at(e)); last = null; cv.classList.add('drag'); });
+    cv.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, at(e)); const a = [...pts.values()];
+      const cur = a.length > 1 ? { x: (a[0][0] + a[1][0]) / 2, y: (a[0][1] + a[1][1]) / 2, d: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) } : { x: a[0][0], y: a[0][1], d: 0 };
+      if (last && !!last.d === !!cur.d) { v.tx += cur.x - last.x; v.ty += cur.y - last.y; if (cur.d && last.d) this.zoomAt(cur.x, cur.y, cur.d / last.d); v.x = v.tx; v.y = v.ty; v.zoom = v.tz; this.draw(); } last = cur;
+    });
+    const up = e => { pts.delete(e.pointerId); last = null; if (!pts.size) cv.classList.remove('drag'); };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    const move = e => { const g = this.geom(); v.split = clamp((at(e)[0] - g.x) / g.w); this.draw(); };
+    sp.addEventListener('pointerdown', e => { if (!this.after) return; sp.setPointerCapture(e.pointerId); if (v.sweep) this.sweep(false); move(e); });
+    sp.addEventListener('pointermove', e => { if (sp.hasPointerCapture(e.pointerId)) move(e); });
+    sp.addEventListener('keydown', e => { const d = { ArrowLeft: -.02, ArrowRight: .02 }[e.key]; if (d) { v.split = clamp(v.split + d); this.draw(); e.preventDefault(); } });
+    new ResizeObserver(() => this.draw()).observe($('#viewBox'));
+  },
+
+  /* ---------- Ekspor ---------- */
+  /** Render resolusi penuh ke canvas 2D baru. */
+  renderFull() {
+    const src = this.source(), [w, h] = this.outputSize(src.w, src.h), out = Engine.render({ ...src, w, h, params: StudioState.params });
+    const c = makeCanvas(w, h); c.getContext('2d').drawImage(out, 0, 0); Engine.trim(); return c;
+  },
+  async export(kind) {
+    const s = StudioState; if (!s.photo || s.busy) return;
+    const label = { png: 'PNG', jpeg: 'JPEG', card: 'kartu perbandingan', gallery: 'foto untuk galeri' }[kind];
+    setBusy(true, `Merender ${label}`, .1); await nextFrame();
+    try {
+      let c = this.renderFull(); setProgress(.45, 'Menyusun gambar'); await nextFrame();
+      if (kind === 'card') { try { await document.fonts.load('700 40px "Plus Jakarta Sans"'); } catch (e) { /* pakai font sistem */ } c = this.card(c); setProgress(.6); await nextFrame(); }
+      setProgress(.7, 'Mengodekan berkas'); await nextFrame();
+      const jpg = kind === 'jpeg', type = jpg ? 'image/jpeg' : 'image/png', blob = await canvasToBlob(c, type, jpg ? .95 : undefined);
+      if (!blob || blob.type !== type) throw new Error('Browser gagal mengodekan gambar.'); setProgress(.95);
+      const name = `voxelmorph-${s.style}${kind === 'card' ? '-before-after' : ''}-${c.width}x${c.height}.${jpg ? 'jpg' : 'png'}`;
+      if (kind === 'gallery') {
+        await Gallery.add({ kind: 'photo', name, style: s.style, w: c.width, h: c.height, blob, thumb: await makeThumb(c) }); toast('Foto tersimpan di Galeri Lokal.', 'ok');
+      } else { download(blob, name); toast(`${name} diunduh, ${fmtSize(blob.size)}.`, 'ok'); }
+      setProgress(1);
+    } catch (e) { console.error(e); toast('Ekspor gagal: ' + e.message, 'bad'); }
+    finally { setBusy(false); this.invalidate(); }
+  },
+  /** Kartu Before/After: dua gambar berdampingan (atau bertumpuk untuk foto lebar). */
+  card(after) {
+    const p = StudioState.photo, iw = after.width, ih = after.height, wide = iw / ih > 1.9, k = Math.min(1, 2400 / iw), w = Math.round(iw * k), h = Math.round(ih * k), u = Math.min(w, h) / 1080, pad = Math.round(56 * u), gap = Math.round(24 * u), foot = Math.round(132 * u);
+    const W = wide ? w + pad * 2 : w * 2 + gap + pad * 2, H = (wide ? h * 2 + gap : h) + pad + foot, c = makeCanvas(W, H), x = c.getContext('2d'); x.fillStyle = '#0c0c10'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high';
+    const ar = w / h; let cw = p.w, ch = p.h; if (p.w / p.h > ar) cw = p.h * ar; else ch = p.w / ar;
+    const pos = [[pad, pad], wide ? [pad, pad + h + gap] : [pad + w + gap, pad]], fs = Math.round(30 * u), font = (wt, sz) => `${wt} ${sz}px "Plus Jakarta Sans",system-ui,sans-serif`;
+    ['Sebelum', 'Sesudah'].forEach((t, i) => { const [px, py] = pos[i]; x.save(); x.beginPath(); x.roundRect(px, py, w, h, 20 * u); x.clip(); if (i) x.drawImage(after, px, py, w, h); else x.drawImage(p.canvas, (p.w - cw) / 2, (p.h - ch) / 2, cw, ch, px, py, w, h); x.restore();
+      x.font = font(700, fs); const tw = x.measureText(t).width; x.fillStyle = i ? '#FF7A0A' : 'rgba(7,7,9,.85)'; x.beginPath(); x.roundRect(px + 22 * u, py + 22 * u, tw + 40 * u, 58 * u, 12 * u); x.fill(); x.fillStyle = i ? '#170900' : '#FAFAFA'; x.textBaseline = 'middle'; x.fillText(t, px + 42 * u, py + 52 * u); });
+    const fy = H - foot / 2; x.textBaseline = 'middle'; x.fillStyle = '#FAFAFA'; x.font = font(700, Math.round(36 * u)); x.fillText('VoxelMorph AI', pad, fy); x.textAlign = 'right'; x.fillStyle = '#A1A1AA'; x.font = font(600, Math.round(28 * u)); x.fillText(STYLES[StudioState.style].name, W - pad, fy); return c;
+  }
+};
+const s_ = x => '-' + x;
+
+/** Zona aman 9:16: bingkai potong, area judul/akun, dan kolom tombol aplikasi. */
+function drawSafe(x, g) {
+  let h = g.h, w = h * 9 / 16; if (w > g.w) { w = g.w; h = w * 16 / 9; }
+  const X = g.x + (g.w - w) / 2, Y = g.y + (g.h - h) / 2; x.save(); x.fillStyle = 'rgba(7,7,9,.55)'; x.fillRect(g.x, g.y, X - g.x, g.h); x.fillRect(X + w, g.y, g.x + g.w - X - w, g.h);
+  x.fillStyle = 'rgba(255,107,0,.13)'; x.fillRect(X, Y, w, h * .12); x.fillRect(X, Y + h * .8, w, h * .2); x.fillRect(X + w * .86, Y + h * .42, w * .14, h * .38);
+  x.strokeStyle = '#FF9500'; x.lineWidth = 1.5; x.strokeRect(X, Y, w, h); x.setLineDash([6, 5]); x.strokeRect(X + w * .05, Y + h * .12, w * .81, h * .68); x.restore();
+}
+async function makeThumb(src, sw = src.width || src.videoWidth, sh = src.height || src.videoHeight) {
+  const k = Math.min(1, 480 / Math.max(sw, sh)), c = makeCanvas(sw * k, sh * k), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); return canvasToBlob(c, 'image/jpeg', .85);
+}
+
+/* =====================================================================
+   MODUL 6. MODE AI (Gemini Interactions API) DENGAN FALLBACK LOKAL
+   Format diperiksa pada dokumentasi resmi Google. Header Api-Revision
+   sengaja tidak dikirim karena ditolak oleh CORS browser (preflight 403).
+   ===================================================================== */
+const AI = {
+  URL: 'https://generativelanguage.googleapis.com/v1beta/interactions', TIMEOUT: 90000,
+  store: {
+    get(k, d = '') { try { return localStorage.getItem('voxelmorph.' + k) || d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('voxelmorph.' + k, v); return true; } catch (e) { return false; } },
+    del(k) { try { localStorage.removeItem('voxelmorph.' + k); } catch (e) { /* penyimpanan diblokir */ } }
+  },
+  get key() { return this.store.get('apiKey'); },
+  message(status, body) {
+    const reason = JSON.stringify(body || '');
+    if (/API_KEY_INVALID|API key not valid/i.test(reason) || status === 401) return 'API key tidak valid';
+    if (status === 429 || /RESOURCE_EXHAUSTED/.test(reason)) return 'Kuota atau limit Gemini tercapai';
+    if (status === 403) return 'API key tidak punya akses ke model ini';
+    if (status === 404) return 'Model AI tidak ditemukan';
+    if (status >= 500) return 'Server Gemini sedang bermasalah';
+    return 'Permintaan AI ditolak (kode ' + status + ')';
+  },
+  /** Mencari blok gambar base64 pada respons { steps:[{type:'model_output',content:[{type:'image',data}]}] }. */
+  findImage(r) {
+    for (const st of (r && (r.steps || r.outputs)) || []) { const list = st.type === 'model_output' ? st.content || [] : st.type === 'image' ? [st] : []; const im = list.find(c => c.type === 'image' && c.data); if (im) return im; }
+    return null;
+  },
+  async request(photo, style) {
+    const k = Math.min(1, 1536 / Math.max(photo.w, photo.h)), c = makeCanvas(photo.w * k, photo.h * k); c.getContext('2d').drawImage(photo.canvas, 0, 0, c.width, c.height);
+    const buf = new Uint8Array(await (await canvasToBlob(c, 'image/jpeg', .92)).arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 32768) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), this.TIMEOUT);
+    try {
+      const res = await fetch(this.URL, { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.key }, body: JSON.stringify({
+        model: this.store.get('model', 'gemini-3.1-flash-image'), store: false,
+        input: [{ type: 'text', text: STYLES[style].prompt + ' Keep the original composition, framing and subject identity. Add no text or watermark.' }, { type: 'image', mime_type: 'image/jpeg', data: btoa(bin) }],
+        response_format: { type: 'image', mime_type: 'image/png', image_size: this.store.get('size', '1K') } }) });
+      let body = null; try { body = await res.json(); } catch (e) { /* badan bukan JSON */ }
+      if (!res.ok) throw new Error(this.message(res.status, body));
+      const im = this.findImage(body); if (!im) throw new Error('AI tidak mengembalikan gambar');
+      const bytes = Uint8Array.from(atob(im.data), ch => ch.charCodeAt(0)), bmp = await createImageBitmap(new Blob([bytes], { type: im.mime_type || 'image/png' }));
+      const o = makeCanvas(bmp.width, bmp.height); o.getContext('2d').drawImage(bmp, 0, 0); bmp.close(); return o;
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error('AI tidak merespons dalam 90 detik');
+      if (e instanceof TypeError) throw new Error('Tidak dapat terhubung ke Gemini'); throw e;
+    } finally { clearTimeout(timer); }
+  },
+  fallback(reason) { StudioState.engine = 'local'; StudioState.ai = null; toast(`${reason}. Beralih ke Local Pro Engine.`, 'bad', 6500); syncUI(); Studio.invalidate(); Video.invalidate(); },
+  async run() {
+    const s = StudioState; if (s.busy || !s.photo) return; if (!this.key) return this.fallback('API key belum diisi');
+    const photo = s.photo, style = s.style; setBusy(true, 'Gemini sedang merender', null);
+    try { const canvas = await this.request(photo, style); s.ai = { canvas, photoId: photo.id, style }; Engine.srcKey = null; toast('Render AI selesai.', 'ok'); setBusy(false); syncUI(); Studio.invalidate(); Video.invalidate(); }
+    catch (e) { setBusy(false); this.fallback(e.message); }
+  }
+};
+
+/* =====================================================================
+   MODUL 7. SYNTH PROSEDURAL (Web Audio, tanpa berkas suara)
+   ===================================================================== */
+const Synth = {
+  ctx: null, live: null, noise: null, ir: null,
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; this.ctx = new AC({ sampleRate: 48000 });
+      const c = this.ctx, n = c.sampleRate; this.noise = c.createBuffer(1, n, n); const d = this.noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.ir = c.createBuffer(2, n * 2.4, n); for (let ch = 0; ch < 2; ch++) { const r = this.ir.getChannelData(ch); for (let i = 0; i < r.length; i++) r[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / r.length, 2.6); }
+    }
+    return this.ctx;
+  },
+  /** Menyusun partitur berupa daftar not { t, d, f, type, g }. Dipakai synth sekaligus gambar lajur audio. */
+  score(style, dur) {
+    const ev = [], hz = m => 440 * Math.pow(2, (m - 69) / 12), add = (t, d, m, type, g) => { if (t < dur - .02) ev.push({ t, d: Math.min(d, dur - t), f: hz(m), type, g }); };
+    if (STYLES[style].audio === 'chip') {
+      const st = 60 / (style === 'pixel' ? 144 : 126) / 4, chords = style === 'pixel' ? [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]] : [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]];
+      const mel = [12, null, 7, 12, 16, null, 14, 12, 7, null, 4, 7, 12, null, 11, 9];
+      for (let i = 0; i * st < dur; i++) {
+        const bar = Math.floor(i / 16), c = chords[bar % 4], k = i % 16, t = i * st; add(t, st * .85, c[i % 3] + 12, 'arp', .10);
+        const m = mel[(k + bar * 5) % 16]; if (m !== null && k % 2 === 0) { const sc = [0, 2, 4, 7, 9, 12, 14, 16]; add(t, st * 1.8, (style === 'pixel' ? 69 : 72) + sc.reduce((a, b) => Math.abs(b - m) < Math.abs(a - m) ? b : a), 'lead', .15); }
+        if (k % 2 === 0) add(t, st * 1.6, c[0] - 24 + (k % 8 === 6 ? 12 : 0), 'bass', .34);
+        if (k % 8 === 0) add(t, .16, 36, 'kick', .55); if (k % 8 === 4) add(t, .13, 60, 'snare', .24); if (k % 2) add(t, .035, 90, 'hat', .09);
+      }
+    } else {
+      const P = { anime: [[57, 64, 67, 71], [53, 60, 64, 69], [48, 55, 64, 67], [55, 59, 62, 69]], toon: [[60, 64, 67, 71], [57, 64, 67, 72], [53, 60, 65, 69], [55, 62, 65, 71]], clay: [[53, 57, 60, 64], [50, 57, 60, 65], [55, 58, 62, 65], [48, 55, 58, 64]], cyber: [[45, 52, 59, 60], [41, 48, 55, 57], [43, 50, 57, 59], [40, 47, 52, 56]] }[style];
+      const len = dur / Math.max(2, Math.round(dur / 2.2)), bells = style === 'cyber' ? .4 : .75;
+      for (let i = 0; i * len < dur - .05; i++) {
+        const c = P[i % 4], t = i * len; c.forEach(m => add(t, len + .5, m, 'pad', .085)); add(t, len, c[0] - 12, 'sub', .20);
+        for (let b = 0; b < 5; b++) if (rnd(i * 7 + b, 3) < bells) add(t + b * len / 5 + .05, 1.7, c[Math.floor(rnd(b, i) * 4)] + 24, style === 'clay' ? 'pluck' : 'bell', .075);
+        if (style === 'cyber') for (let b = 0; b < 8; b++) add(t + b * len / 8, len / 9, c[0] - 12 + (b % 4 === 3 ? 12 : 0), 'pulse', .17);
+      }
+    }
+    return ev;
+  },
+  /** Menjadwalkan partitur mulai dari offset. Mengembalikan fungsi stop. */
+  play(events, { ctx, offset = 0, dur, volume = .8, outputs }) {
+    const c = ctx || this.ctx, t0 = c.currentTime + .03, end = t0 + dur - offset, master = c.createGain(), comp = c.createDynamicsCompressor(), wet = c.createConvolver(), wg = c.createGain(), nodes = [];
+    comp.threshold.value = -14; comp.ratio.value = 5; wet.buffer = this.ir; wg.gain.value = .55; wet.connect(wg); wg.connect(master); master.connect(comp); outputs.forEach(o => comp.connect(o));
+    master.gain.setValueAtTime(0, t0); master.gain.linearRampToValueAtTime(volume, t0 + .06); master.gain.setValueAtTime(volume, Math.max(t0 + .07, end - .45)); master.gain.linearRampToValueAtTime(0, end);
+    for (const e of events) {
+      if (e.t + e.d <= offset || (e.t < offset - .02 && !['pad', 'sub'].includes(e.type))) continue;
+      const t = t0 + Math.max(0, e.t - offset), d = Math.max(.03, e.t + e.d - Math.max(offset, e.t)), g = c.createGain(); g.connect(master);
+      const osc = (type, f, det = 0, to = g) => { const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(to); o.start(t); o.stop(t + d + .05); nodes.push(o); return o; };
+      const env = (a, r) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(e.g, t + Math.min(a, d * .4)); g.gain.setValueAtTime(e.g, t + Math.max(Math.min(a, d * .4), d - r)); g.gain.linearRampToValueAtTime(0, t + d); };
+      const decay = () => { g.gain.setValueAtTime(e.g, t); g.gain.exponentialRampToValueAtTime(.0005, t + d); };
+      const hiss = (type, f) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(); s.buffer = this.noise; fl.type = type; fl.frequency.value = f; s.connect(fl); fl.connect(g); s.start(t, Math.random() * .5); s.stop(t + d); nodes.push(s); decay(); };
+      switch (e.type) {
+        case 'pad': { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = .8; fl.frequency.setValueAtTime(420, t); fl.frequency.linearRampToValueAtTime(1500, t + d * .5); fl.frequency.linearRampToValueAtTime(480, t + d); fl.connect(g); g.connect(wet); osc('sawtooth', e.f, -8, fl); osc('sawtooth', e.f, 7, fl); env(.7, .6); break; }
+        case 'sub': osc('sine', e.f); env(.15, .3); break;
+        case 'bell': g.connect(wet); osc('sine', e.f); osc('sine', e.f * 2.76, 0, (() => { const h = c.createGain(); h.gain.value = .22; h.connect(g); return h; })()); decay(); break;
+        case 'pluck': g.connect(wet); osc('triangle', e.f / 2); decay(); break;
+        case 'pulse': { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(900, t); fl.frequency.exponentialRampToValueAtTime(160, t + d); fl.connect(g); osc('sawtooth', e.f, 0, fl); env(.005, .04); break; }
+        case 'arp': osc('square', e.f); decay(); break;
+        case 'lead': osc('square', e.f); env(.004, .05); break;
+        case 'bass': osc('triangle', e.f); env(.004, .03); break;
+        case 'kick': { const o = osc('sine', 150); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12); decay(); break; }
+        case 'snare': hiss('bandpass', 1900); break;
+        case 'hat': hiss('highpass', 7500); break;
+      }
+    }
+    return () => { const n = c.currentTime; master.gain.cancelScheduledValues(n); master.gain.setTargetAtTime(0, n, .015); setTimeout(() => { nodes.forEach(o => { try { o.stop(); } catch (e) { /* sudah berhenti */ } }); comp.disconnect(); }, 90); };
+  },
+  stop() { if (this.live) { this.live(); this.live = null; } }
+};
+
+/* =====================================================================
+   MODUL 8. SCENE VIDEO: kamera, parallax, dan partikel per gaya
+   Semua fungsi bergantung pada waktu t saja, sehingga timeline bisa
+   digeser dan hasil rekaman sama dengan pratinjau.
+   ===================================================================== */
+const MOVES = {
+  push: ['Slow Push-In', 'M4 4h22v12H4zM10 7h10v6H10z'], pan: ['Pan Left-to-Right', 'M3 10h22m-6-5 6 5-6 5'], orbit: ['Hero Orbit Shake', 'M27 10c0 4-5 7-12 7S3 14 3 10s5-7 12-7c4 0 7 1 9 2.500m0-4v4.500h-5'],
+  zoomout: ['Dramatic Zoom-Out', 'M11 7.500h8v5h-8zM8 5 3 2m19 3 5-3M8 15l-5 3m19-3 5 3'], jitter: ['Stop-Motion Jitter', 'M3 10l4-6 4 11 4-12 4 13 4-9 4 3']
+};
+function camera(move, t, dur, W, H, cw, ch) {
+  const e = easeInOutCubic(clamp(t / dur)); let s = 1, x = 0, y = 0, r = 0;
+  const shake = (f, sd) => Math.sin(t * f + sd) * .6 + Math.sin(t * f * 2.17 + sd * 3.1) * .4;
+  if (move === 'push') { s = lerp(1.01, 1.27, e); y = lerp(0, H * .018, e); }
+  else if (move === 'pan') { const m = clamp((cw - W) / 2, W * .09, W * .30); s = 1.02; x = lerp(m, -m, e); }
+  else if (move === 'orbit') { const a = -Math.PI / 2 + e * Math.PI * 2; s = 1.15 + .05 * Math.sin(e * Math.PI); x = Math.cos(a) * W * .034 + shake(5.1, 1) * W * .0022; y = Math.sin(a) * H * .026 + shake(4.3, 2) * H * .0026; r = Math.cos(a) * .017 + shake(3.7, 4) * .0016; }
+  else if (move === 'zoomout') { s = lerp(1.56, 1.01, e); r = lerp(-.022, 0, e); }
+  else { const q = Math.floor(t * 12); s = lerp(1.05, 1.13, e); x = (rnd(q, 1) - .5) * W * .009; y = (rnd(q, 2) - .5) * H * .009; r = (rnd(q, 3) - .5) * .009; }
+  // Skala minimum agar tepi hitam tidak pernah terlihat
+  const co = Math.cos(Math.abs(r)), si = Math.sin(Math.abs(r)); s = Math.max(s, (W * co + H * si + 2 * Math.abs(x)) / cw, (W * si + H * co + 2 * Math.abs(y)) / ch);
+  return { s, x, y, r };
+}
+/** Kubus ortografik berotasi dengan tiga tingkat bayangan. */
+function drawCube(x, cx, cy, s, yaw, pitch, rgb) {
+  const cY = Math.cos(yaw), sY = Math.sin(yaw), cP = Math.cos(pitch), sP = Math.sin(pitch), rot = ([a, b, c]) => { const X = a * cY + c * sY, Z = -a * sY + c * cY; return [X, b * cP - Z * sP, b * sP + Z * cP]; };
+  for (const [n, u, v] of [[[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [1, 0, 0], [0, 1, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]]]) {
+    const N = rot(n); if (N[2] <= .001) continue; const l = .48 + .62 * Math.max(0, N[0] * -.35 + N[1] * .75 + N[2] * .5), P = (a, b) => { const q = rot([n[0] + u[0] * a + v[0] * b, n[1] + u[1] * a + v[1] * b, n[2] + u[2] * a + v[2] * b]); return [cx + q[0] * s, cy - q[1] * s]; };
+    const col = k => `rgb(${rgb.map(c => Math.min(255, Math.round(c * l * k + (k > 1 ? 14 : 0)))).join()})`, quad = (a, b, c2, d) => { x.beginPath(); x.moveTo(...P(a, b)); x.lineTo(...P(c2, b)); x.lineTo(...P(c2, d)); x.lineTo(...P(a, d)); x.closePath(); x.fill(); };
+    x.fillStyle = col(1.2); quad(-1, -1, 1, 1); x.fillStyle = col(1); quad(-.84, -.84, .84, .84); x.fillStyle = col(.9); quad(-.84, -.84, 0, 0); quad(.1, .1, .6, .6);
+  }
+}
+const sprite = (w, h, fn) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); fn(c.getContext('2d'), c.width, c.height); return c; };
+const disc = (r, stops) => sprite(r * 2, r * 2, x => { const g = x.createRadialGradient(r, r, 0, r, r, r); stops.forEach(([o, c]) => g.addColorStop(o, c)); x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2); });
+
+class Scene {
+  constructor({ W, H, style, move, dur, source, key, sw, sh, engineStyle, params }) {
+    Object.assign(this, { W, H, style, move, dur }); this.u = Math.min(W, H) / 1080;
+    const cov = Math.max(W / sw, H / sh); this.cw = sw * cov; this.ch = sh * cov;
+    const k = Math.min(1.22, Math.sqrt(8e6 / (this.cw * this.ch)), 4096 / Math.max(this.cw, this.ch)), bw = Math.round(this.cw * k), bh = Math.round(this.ch * k);
+    const out = Engine.render({ source, key, w: bw, h: bh, style: engineStyle, params });
+    this.base = sprite(bw, bh, x => x.drawImage(out, 0, 0)); this.buildGlow();
+    this.vig = sprite(W / 4, H / 4, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .42, w / 2, h / 2, Math.hypot(w, h) * .54); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,3,8,.5)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
+    this.sp = {}; this['build_' + style](this.sp);
+  }
+  /** Lapisan glow foreground: hanya highlight, diburamkan, digerakkan lebih jauh dari dasar. */
+  buildGlow() {
+    const w = 256, h = Math.max(1, Math.round(256 * this.base.height / this.base.width)); this.glow = sprite(w, h, x => { x.drawImage(this.base, 0, 0, w, h); const im = x.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]) / 255, k = clamp((m - .62) / .38); d[i] *= k; d[i + 1] *= k; d[i + 2] *= k; } x.putImageData(im, 0, 0); }); blurCanvas(this.glow, 5);
+  }
+  layer(x, cam, d, fn) { const { W, H } = this; x.save(); x.translate(W / 2 + cam.x * d, H / 2 + cam.y * d); x.rotate(cam.r * d); const s = 1 + (cam.s - 1) * d; x.scale(s, s); x.translate(-W / 2, -H / 2); fn(x); x.restore(); }
+  photo(x, cam, img, d = 1) { const { W, H, cw, ch } = this; x.save(); x.translate(W / 2 + cam.x * d, H / 2 + cam.y * d); x.rotate(cam.r); const s = cam.s * (1 + (d - 1) * .35); x.scale(s, s); x.drawImage(img, -cw / 2, -ch / 2, cw, ch); x.restore(); }
+
+  draw(x, t0, k = 1) {
+    const t = this.style === 'clay' ? Math.floor(t0 * 12 + 1e-4) / 12 : t0, cam = camera(this.move, t, this.dur, this.W, this.H, this.cw, this.ch);
+    x.setTransform(k, 0, 0, k, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'low';
+    if (this.style === 'cyber') this.glitch(x, cam, t); else this.photo(x, cam, this.base);
+    x.globalCompositeOperation = 'screen'; x.globalAlpha = .34 + .08 * Math.sin(t * 1.7); this.photo(x, cam, this.glow, 1.6); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    this['fx_' + this.style](x, cam, t, this.sp);
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.drawImage(this.vig, 0, 0, this.W, this.H);
+  }
+  /** Memancarkan n sprite deterministik. fn mengembalikan [img, x, y, lebar, tinggi, rotasi, alpha]. */
+  emit(x, n, fn) { const a0 = x.globalAlpha; for (let i = 0; i < n; i++) { const p = fn(i); if (!p || p[6] <= .01) continue; x.globalAlpha = a0 * p[6]; if (p[5]) { x.save(); x.translate(p[1], p[2]); x.rotate(p[5]); x.drawImage(p[0], -p[3] / 2, -p[4] / 2, p[3], p[4]); x.restore(); } else x.drawImage(p[0], p[1] - p[3] / 2, p[2] - p[4] / 2, p[3], p[4]); } x.globalAlpha = a0; }
+
+  /* ---------- Voxel: awan balok, kubus melayang, god rays ---------- */
+  build_voxel(o) {
+    const u = this.u;
+    o.clouds = [0, 1, 2].map(n => { const cols = 13 + n * 2, rows = 5, dep = 3, b = 27 * u; return sprite((cols + 3) * b, (rows + 3) * b, x => { for (let z = dep - 1; z >= 0; z--) for (let r = rows - 1; r >= 0; r--) for (let c = 0; c < cols; c++) { const q = Math.abs((c + .5) / cols - .5) * 2, hh = (1 - q * q) * rows * (.72 + .5 * rnd(c, n + z * 5)); if (rows - r > hh + .4) continue; const X = (c + z * .5 + .3) * b, Y = (r + 1.6 - z * .5) * b, e = b * .5; x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + e, Y - e); x.lineTo(X + b + e, Y - e); x.lineTo(X + b, Y); x.fill(); x.fillStyle = '#b4c6df'; x.beginPath(); x.moveTo(X + b, Y); x.lineTo(X + b + e, Y - e); x.lineTo(X + b + e, Y + b - e); x.lineTo(X + b, Y + b); x.fill(); x.fillStyle = r === rows - 1 ? '#cbd8ea' : '#e6eef8'; x.fillRect(X, Y, b + .6, b + .6); } }); });
+    const cols = [[106, 176, 76], [139, 98, 62], [78, 197, 214], [255, 176, 46], [150, 152, 160]]; o.cubes = cols.map(c => Array.from({ length: 16 }, (_, i) => sprite(150 * u, 150 * u, (x, w) => drawCube(x, w / 2, w / 2, w * .28, i / 16 * Math.PI / 2, .55, c))));
+    o.rays = sprite(480, 270, (x, w, h) => { for (let i = 0; i < 7; i++) { const a = 30 + i * 62 + rnd(i, 2) * 30, wd = 16 + rnd(i, 3) * 34, g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, `rgba(255,236,180,${.5 + .3 * rnd(i, 4)})`); g.addColorStop(1, 'rgba(255,214,130,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(a, -10); x.lineTo(a + wd, -10); x.lineTo(a + wd * 2.2 - 170, h); x.lineTo(a - 190, h); x.fill(); } }); blurCanvas(o.rays, 5);
+  }
+  fx_voxel(x, cam, t, o) {
+    const { W, H, u } = this;
+    this.layer(x, cam, .45, () => { this.emit(x, 6, i => { const c = o.clouds[i % 3], sc = .75 + rnd(i, 3) * .7, w = c.width * sc, sp = (16 + 20 * rnd(i, 2)) * u, span = W + w * 1.4; return [c, ((i / 6 * span + rnd(i, 5) * 120 * u + t * sp) % span) - w * .7, H * (.05 + .17 * rnd(i, 7)), w, c.height * sc, 0, .86]; }); });
+    x.globalCompositeOperation = 'screen'; x.globalAlpha = .40 + .10 * Math.sin(t * 1.1); x.drawImage(o.rays, -W * .12 + Math.sin(t * .5) * W * .05, -H * .03, W * 1.24, H * 1.06); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    for (const [d, n, a, b, sd] of [[.6, 14, .20, .34, 1], [1.5, 6, .55, .95, 2]]) this.layer(x, cam, d, () => this.emit(x, n, i => { const j = i + sd * 40, set = o.cubes[j % 5], s = lerp(a, b, rnd(j, 1)) * 150 * u, y = H * (1.1 - ((rnd(j, 2) + t * (.022 + .03 * rnd(j, 3))) % 1) * 1.2); let px = rnd(j, 4); if (sd === 2) px = i % 2 ? .80 + px * .18 : .02 + px * .18; return [set[Math.floor((t * (.5 + rnd(j, 6)) + rnd(j, 7)) * 16) & 15], px * W + Math.sin(t * .9 + j) * 16 * u, y, s, s, Math.sin(t * .6 + j) * .18, 1]; }));
+  }
+
+  /* ---------- Anime: kelopak sakura dan debu emas dengan kedalaman fokus ---------- */
+  build_anime(o) {
+    const u = this.u; o.petal = [0, 4, 10].map((bl, n) => { const c = sprite(96, 96, x => { x.translate(48, 50); const g = x.createLinearGradient(0, -30, 0, 28); g.addColorStop(0, '#ffe9f1'); g.addColorStop(.6, '#ffc0d6'); g.addColorStop(1, '#f08bb0'); x.fillStyle = g; x.beginPath(); x.moveTo(0, 28); x.bezierCurveTo(-34, 8, -24, -30, -6, -30); x.lineTo(0, -22); x.lineTo(6, -30); x.bezierCurveTo(24, -30, 34, 8, 0, 28); x.fill(); }); if (bl) blurCanvas(c, bl / 2.4); return c; });
+    o.dust = [disc(24, [[0, 'rgba(255,250,215,1)'], [.25, 'rgba(255,222,130,.8)'], [1, 'rgba(255,190,70,0)']]), disc(40, [[0, 'rgba(255,226,150,.5)'], [.75, 'rgba(255,214,120,.38)'], [1, 'rgba(255,190,70,0)']])];
+  }
+  fx_anime(x, cam, t, o) {
+    const { W, H, u } = this; x.globalCompositeOperation = 'screen';
+    this.layer(x, cam, .5, () => this.emit(x, 46, i => { const far = i % 4, s = (far ? 9 + 15 * rnd(i, 1) : 44 + 46 * rnd(i, 1)) * u; return [o.dust[far ? 0 : 1], (rnd(i, 2) * W + Math.sin(t * .7 + i) * 38 * u + W) % W, H * (1.05 - ((rnd(i, 3) + t * (.018 + .022 * rnd(i, 4))) % 1) * 1.1), s, s, 0, (.35 + .65 * Math.abs(Math.sin(t * 1.6 + i * 2.1))) * (far ? .95 : .5)]; })); x.globalCompositeOperation = 'source-over';
+    for (const [d, n, sz, bl, sd] of [[.6, 26, 46, 1, 1], [1.05, 20, 78, 0, 2], [1.8, 6, 210, 2, 3]]) this.layer(x, cam, d, () => this.emit(x, n, i => { const j = i + sd * 50, s = sz * (.7 + .6 * rnd(j, 1)) * u, v = .05 + .05 * rnd(j, 2) * sd; const px = ((rnd(j, 3) * 1.3 + t * v * .8) % 1.3 - .15) * W + Math.sin(t * 1.3 + j * 1.7) * 46 * u, py = ((rnd(j, 4) * 1.2 + t * v) % 1.2 - .1) * H; return [o.petal[bl], px, py, s, s * (.45 + .55 * Math.abs(Math.cos(t * 1.8 + j))), t * (.6 + rnd(j, 5)) + j, sd === 3 ? .72 : .96]; }));
+  }
+
+  /* ---------- Kartun 3D: bokeh berlapis dan lens flare ---------- */
+  build_toon(o) {
+    o.bokeh = [[255, 190, 110], [255, 232, 196], [150, 210, 255]].map(c => disc(90, [[0, `rgba(${c},.34)`], [.82, `rgba(${c},.46)`], [.93, `rgba(${c},.62)`], [1, `rgba(${c},0)`]]));
+    o.sun = disc(256, [[0, 'rgba(255,248,226,1)'], [.10, 'rgba(255,222,150,.72)'], [.38, 'rgba(255,160,70,.22)'], [1, 'rgba(255,130,40,0)']]); o.ring = disc(128, [[0, 'rgba(255,170,90,0)'], [.72, 'rgba(255,170,90,.04)'], [.88, 'rgba(255,190,120,.28)'], [1, 'rgba(120,180,255,0)']]);
+    o.streak = sprite(512, 32, (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(255,190,120,0)'); g.addColorStop(.5, 'rgba(255,226,180,.8)'); g.addColorStop(1, 'rgba(255,190,120,0)'); x.fillStyle = g; x.fillRect(0, h / 2 - 2, w, 4); }); blurCanvas(o.streak, 3);
+  }
+  fx_toon(x, cam, t, o) {
+    const { W, H, u } = this; x.globalCompositeOperation = 'screen';
+    for (const [d, n, a, b, al, sd] of [[.4, 18, 26, 58, .5, 1], [.9, 11, 70, 130, .42, 2], [1.7, 5, 190, 320, .30, 3]]) this.layer(x, cam, d, () => this.emit(x, n, i => { const j = i + sd * 30, s = lerp(a, b, rnd(j, 1)) * u; return [o.bokeh[j % 3], ((rnd(j, 2) + t * .008 * sd) % 1.1 - .05) * W + Math.sin(t * .5 + j) * 26 * u, ((rnd(j, 3) - t * .014 * sd + 2) % 1.1 - .05) * H, s, s, 0, al * (.55 + .45 * Math.sin(t * .9 + j * 2.4))]; }));
+    const sx = W * (.80 - .05 * Math.sin(t * .35)) + cam.x * .5, sy = H * .13 + cam.y * .5, p = .72 + .10 * Math.sin(t * 1.3), dx = W / 2 - sx, dy = H / 2 - sy, S = 760 * u; x.globalAlpha = p; x.drawImage(o.sun, sx - S / 2, sy - S / 2, S, S); x.globalAlpha = p * .6; x.drawImage(o.streak, sx - 640 * u, sy - 20 * u, 1280 * u, 40 * u);
+    [[.55, 90, 0], [.9, 46, 1], [1.35, 170, 0], [1.75, 110, 1], [2.1, 260, 0]].forEach(([k, s, c]) => { x.globalAlpha = p * .5; s *= u; x.drawImage(c ? o.bokeh[2] : o.ring, sx + dx * k - s / 2, sy + dy * k - s / 2, s, s); }); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  }
+
+  /* ---------- Pixel art: bintang berkedip dan grid retro pada kanvas kecil ---------- */
+  build_pixel(o) { o.px = Math.max(3, Math.round(6 * this.u)); o.low = sprite(this.W / o.px, this.H / o.px, () => {}); o.g = o.low.getContext('2d'); }
+  fx_pixel(x, cam, t, o) {
+    const g = o.g, w = o.low.width, h = o.low.height, hy = Math.round(h * .80); g.clearRect(0, 0, w, h);
+    const fl = g.createLinearGradient(0, hy, 0, h); fl.addColorStop(0, 'rgba(36,12,72,.30)'); fl.addColorStop(1, 'rgba(36,12,72,.72)'); g.fillStyle = fl; g.fillRect(0, hy, w, h - hy);
+    const q = Math.floor(t * 20) / 20, vx = w / 2 + Math.round(cam.x * .8 / o.px);
+    for (let i = 0; i < 11; i++) { const z = ((i + q * 1.6) % 11) / 11, y = Math.round(hy + (h - hy) * z * z); g.fillStyle = `rgba(255,122,30,${.35 + .6 * z})`; g.fillRect(0, y, w, 1); }
+    g.fillStyle = 'rgba(86,198,220,.72)'; for (let i = -14; i <= 14; i++) for (let y = hy; y < h; y++) { const k = (y - hy) / (h - hy); g.fillRect(Math.round(vx + i * w * (.022 + .135 * k)), y, 1, 1); }
+    g.fillStyle = '#fbcf6a'; g.fillRect(0, hy, w, 1);
+    const C = ['#fbf8ef', '#fbcf6a', '#abe0fb', '#fbc6dc']; for (let i = 0; i < 64; i++) { const ph = Math.floor((t * (1.4 + rnd(i, 4) * 2) + rnd(i, 5) * 6)) % 4, px = Math.round((rnd(i, 1) * w + cam.x * .35 / o.px + w) % w), py = Math.round(rnd(i, 2) * h * .62); if (ph === 3) continue; g.fillStyle = C[i % 4]; g.fillRect(px, py, 1, 1); if (ph > 0 && i % 3 === 0) { g.fillRect(px - 1, py, 3, 1); g.fillRect(px, py - 1, 1, 3); if (ph === 2 && i % 6 === 0) { g.fillRect(px - 2, py, 5, 1); g.fillRect(px, py - 2, 1, 5); } } }
+    x.imageSmoothingEnabled = false; x.drawImage(o.low, 0, 0, w * o.px, h * o.px); x.imageSmoothingEnabled = true;
+  }
+
+  /* ---------- Claymation: gumpalan tanah liat dan flicker lampu studio, 12 fps ---------- */
+  build_clay(o) {
+    o.bits = [[226, 98, 62], [244, 184, 84], [92, 158, 138], [236, 218, 190]].map((c, n) => sprite(120, 120, x => { x.translate(60, 60); const g = x.createRadialGradient(-16, -20, 4, 0, 0, 50); g.addColorStop(0, `rgb(${c.map(v => Math.min(255, v + 34))})`); g.addColorStop(.6, `rgb(${c})`); g.addColorStop(1, `rgb(${c.map(v => Math.round(v * .5))})`); x.fillStyle = g; x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.2832, r = 42 + 5 * Math.sin(a * 3 + n) + 3 * Math.sin(a * 5 + n * 2); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.fill(); x.strokeStyle = 'rgba(0,0,0,.10)'; x.lineWidth = 2; for (let i = 0; i < 5; i++) { x.beginPath(); x.arc(8, 10, 8 + i * 6, .3 + n, 2.2 + n); x.stroke(); } }));
+    o.lamp = disc(256, [[0, 'rgba(255,214,150,.85)'], [.5, 'rgba(255,170,90,.30)'], [1, 'rgba(255,140,60,0)']]);
+  }
+  fx_clay(x, cam, t, o) {
+    const { W, H, u } = this, f = Math.round(t * 12), fl = rnd(f, 8);
+    this.layer(x, cam, 1.5, () => this.emit(x, 9, i => { const s = (56 + 74 * rnd(i, 1)) * u, hop = Math.abs(Math.sin(t * (1.6 + rnd(i, 3)) + i)); return [o.bits[i % 4], (i / 9 + .06) * W + (rnd(i * 13 + f, 2) - .5) * 5 * u, H * (.965 - .05 * rnd(i, 5)) - hop * 92 * u * rnd(i, 6), s, s * (1 - .12 * (1 - hop)), (rnd(i * 7 + f, 4) - .5) * .16 + i, 1]; }));
+    x.globalCompositeOperation = 'screen'; x.globalAlpha = .30 + .20 * fl; const S = Math.max(W, H) * 1.15; x.drawImage(o.lamp, W * .16 - S / 2, H * .06 - S / 2, S, S); x.globalCompositeOperation = 'source-over'; x.globalAlpha = .035 + .075 * (1 - fl); x.fillStyle = '#1c0d04'; x.fillRect(0, 0, W, H); x.globalAlpha = 1;
+  }
+
+  /* ---------- Cyberpunk: hujan neon, chromatic aberration, dan glitch ---------- */
+  build_cyber() { const tint = c => sprite(this.base.width, this.base.height, (x, w, h) => { x.drawImage(this.base, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = c; x.fillRect(0, 0, w, h); }); this.red = tint('#ff0000'); this.cyan = tint('#00ffff'); }
+  glitch(x, cam, t) {
+    const { W, H, u } = this, q = Math.floor(t * 10), hit = rnd(q, 5) > .80, dx = (hit ? 7 + 12 * rnd(q, 6) : 2.2 + 1.2 * Math.sin(t * 2)) * u; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'lighter';
+    this.photo(x, { ...cam, x: cam.x - dx, s: cam.s * 1.02 }, this.red); this.photo(x, { ...cam, x: cam.x + dx, s: cam.s * 1.02 }, this.cyan); x.globalCompositeOperation = 'source-over';
+    if (hit) for (let i = 0; i < 3; i++) { const y = rnd(q, 10 + i) * H, h = (10 + rnd(q, 20 + i) * 46) * u; x.save(); x.beginPath(); x.rect(0, y, W, h); x.clip(); this.photo(x, { ...cam, x: cam.x + (rnd(q, 30 + i) - .5) * 90 * u, s: cam.s * 1.08 }, this.base); x.restore(); }
+  }
+  fx_cyber(x, cam, t) {
+    const { W, H, u } = this; x.globalCompositeOperation = 'lighter'; x.lineCap = 'round';
+    [[.5, 60, 1.4, 60, .9, 'rgba(60,220,255,.34)', 1], [.6, 34, 1.6, 74, 1, 'rgba(255,130,40,.36)', 2], [1.5, 14, 3.4, 190, 1.7, 'rgba(120,232,255,.42)', 3], [1.5, 9, 3.8, 210, 1.8, 'rgba(255,150,60,.42)', 4]].forEach(([d, n, lw, len, sp, col, sd]) => this.layer(x, cam, d, () => { x.strokeStyle = col; x.lineWidth = lw * u; x.beginPath(); for (let i = 0; i < n; i++) { const j = i + sd * 100, L = len * (.6 + .8 * rnd(j, 1)) * u, y = ((rnd(j, 2) + t * sp * (.75 + .5 * rnd(j, 3))) % 1.25 - .12) * H, px = (rnd(j, 4) * 1.15 - .02) * W - y * .12; x.moveTo(px, y); x.lineTo(px - L * .12, y + L); } x.stroke(); }));
+    x.globalCompositeOperation = 'source-over';
+  }
+}
+
+/* =====================================================================
+   MODUL 9. WEBM: membaca jumlah frame nyata dan menulis durasi
+   MediaRecorder tidak menulis durasi, sehingga banyak pemutar tidak
+   bisa menggeser video. Durasi ditambahkan ke elemen Info (EBML).
+   ===================================================================== */
+const WebM = {
+  async finalize(blob, fps) {
+    const b = new Uint8Array(await blob.arrayBuffer()), dv = new DataView(b.buffer); let p = 0, scale = 1e6, cluster = 0, info = null, durPos = null, tr = 0, segSize = null; const types = {}, stat = {};
+    const vint = (at, keep) => { let n = 1, m = 128; while (n <= 8 && !(b[at] & m)) { m >>= 1; n++; } let v = keep ? b[at] : b[at] & (m - 1), ones = (b[at] & (m - 1)) === m - 1; for (let i = 1; i < n; i++) { v = v * 256 + b[at + i]; if (b[at + i] !== 255) ones = false; } return { n, v: !keep && ones ? -1 : v }; };
+    const uint = (at, n) => { let v = 0; for (let i = 0; i < n; i++) v = v * 256 + b[at + i]; return v; };
+    const ENTER = new Set([0x18538067, 0x1F43B675, 0x1654AE6B, 0xAE, 0xA0, 0x1549A966]);
+    while (p < b.length - 2) {
+      const id = vint(p, true), sz = vint(p + id.n), body = p + id.n + sz.n; if (id.n > 4 || sz.n > 8) break;
+      if (id.v === 0x18538067) segSize = { at: p + id.n, n: sz.n, v: sz.v }; if (id.v === 0x1549A966) info = { at: p, body, size: sz.v };
+      if (id.v === 0x2AD7B1) scale = uint(body, sz.v); if (id.v === 0x4489) durPos = { at: body, n: sz.v }; if (id.v === 0xE7) cluster = uint(body, sz.v); if (id.v === 0xD7) tr = uint(body, sz.v); if (id.v === 0x83) types[tr] = uint(body, sz.v);
+      if (id.v === 0xA3 || id.v === 0xA1) { const tk = vint(body), ts = (cluster + dv.getInt16(body + tk.n)) * scale / 1e6, s = stat[tk.v] || (stat[tk.v] = { n: 0, first: ts, last: ts }); s.n++; s.last = Math.max(s.last, ts); }
+      if (ENTER.has(id.v)) p = body; else { if (sz.v < 0) break; p = body + sz.v; }
+    }
+    const V = Object.entries(stat).find(([k]) => types[k] === 1), A = Object.entries(stat).find(([k]) => types[k] === 2); if (!info || !V) return { blob, frames: null, ms: null, audio: null };
+    const ms = Math.max(V[1].last + 1000 / fps, A ? A[1].last + 20 : 0), units = ms * 1e6 / scale; let out = blob;
+    if (durPos) { if (durPos.n === 8) dv.setFloat64(durPos.at, units); else dv.setFloat32(durPos.at, units); out = new Blob([b], { type: blob.type }); }
+    else {
+      const add = 11, pay = info.size + add, head = new Uint8Array(12), h = new DataView(head.buffer); h.setUint32(0, 0x1549A966); h.setUint32(4, 0x01000000); h.setUint32(8, pay);
+      const dur = new Uint8Array(11), d = new DataView(dur.buffer); d.setUint16(0, 0x4489); d.setUint8(2, 0x88); d.setFloat64(3, units);
+      const delta = 12 + pay - (info.body - info.at + info.size); if (segSize.v >= 0 && segSize.n === 8) { const v = segSize.v + delta; dv.setUint32(segSize.at, 0x01000000 + Math.floor(v / 4294967296)); dv.setUint32(segSize.at + 4, v >>> 0); }
+      out = new Blob([b.subarray(0, info.at), head, b.subarray(info.body, info.body + info.size), dur, b.subarray(info.body + info.size)], { type: blob.type });
+    }
+    return { blob: out, frames: V[1].n, ms, audio: A ? A[1].n : 0 };
+  }
+};
+
+/** Menghitung sampel video pada MP4 terfragmentasi (moof/traf/trun) atau biasa (stsz). */
+async function countMp4Frames(blob) {
+  const d = new DataView(await blob.arrayBuffer()), n = {}, type = p => String.fromCharCode(d.getUint8(p), d.getUint8(p + 1), d.getUint8(p + 2), d.getUint8(p + 3)); let id = 0, vid = 0;
+  const walk = (p, end) => { while (p + 8 <= end) { let sz = d.getUint32(p), h = 8; const t = type(p + 4); if (sz === 1) { sz = Number(d.getBigUint64(p + 8)); h = 16; } else if (sz === 0) sz = end - p; if (sz < h) return; const b = p + h;
+    if (['moov', 'trak', 'mdia', 'minf', 'stbl', 'moof', 'traf'].includes(t)) walk(b, Math.min(end, p + sz)); else if (t === 'tkhd') id = d.getUint32(b + (d.getUint8(b) ? 20 : 12)); else if (t === 'hdlr' && type(b + 8) === 'vide') vid = id; else if (t === 'tfhd') id = d.getUint32(b + 4); else if (t === 'trun') n[id] = (n[id] || 0) + d.getUint32(b + 4); else if (t === 'stsz') n[id] = (n[id] || 0) + d.getUint32(b + 8); p += sz; } };
+  try { walk(0, d.byteLength); } catch (e) { return null; } return n[vid] || null;
+}
+
+/* =====================================================================
+   MODUL 9B. MODE PRESISI (WebCodecs + muxer WebM)
+   Setiap frame digambar dan dikodekan berurutan, tidak terikat waktu nyata.
+   Hasilnya selalu berisi durasi x fps frame, juga di laptop yang lambat.
+   ===================================================================== */
+const Precise = {
+  get available() { return typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof AudioEncoder !== 'undefined'; },
+  async pick(W, H, fps, want) {
+    const all = { vp9: ['VP9', 'vp09.00.41.08', 'V_VP9'], vp8: ['VP8', 'vp8', 'V_VP8'] };
+    for (const k of want === 'vp8' ? ['vp8', 'vp9'] : ['vp9', 'vp8']) { const [name, codec, mkv] = all[k], cfg = { codec, width: W, height: H, bitrate: VIDEO_BPS, framerate: fps, latencyMode: 'quality', bitrateMode: 'variable' }; try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return { name, mkv, cfg }; } catch (e) { /* coba codec berikutnya */ } }
+    throw new Error('Encoder WebCodecs tidak tersedia');
+  },
+  /** Merender partitur lebih cepat dari waktu nyata lalu mengodekannya ke Opus. */
+  async audio(events, dur, volume) {
+    if (!Synth.ensure()) return null; const sr = 48000, off = new OfflineAudioContext(2, dur * sr, sr); Synth.play(events, { ctx: off, dur, volume, outputs: [off.destination] });
+    const buf = await off.startRendering(), blocks = []; let head = null, err = null;
+    const enc = new AudioEncoder({ output: (c, m) => { if (m && m.decoderConfig && m.decoderConfig.description) { const q = m.decoderConfig.description; head = new Uint8Array(q.buffer ? q.buffer.slice(q.byteOffset, q.byteOffset + q.byteLength) : q); } const b = new Uint8Array(c.byteLength); c.copyTo(b); blocks.push({ ms: c.timestamp / 1000, b, key: true, tr: 2 }); }, error: e => { err = e; } });
+    enc.configure({ codec: 'opus', sampleRate: sr, numberOfChannels: 2, bitrate: 160000 }); const L = buf.getChannelData(0), R = buf.getChannelData(1), N = 4800;
+    for (let i = 0; i < buf.length; i += N) { const n = Math.min(N, buf.length - i), d = new Float32Array(n * 2); d.set(L.subarray(i, i + n)); d.set(R.subarray(i, i + n), n); const a = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: 2, timestamp: i / sr * 1e6, data: d }); enc.encode(a); a.close(); }
+    await enc.flush(); enc.close(); if (err) throw err;
+    if (!head) { head = new Uint8Array(19); head.set([79, 112, 117, 115, 72, 101, 97, 100, 1, 2, 56, 1, 128, 187, 0, 0]); } // OpusHead: 2 kanal, pre-skip 312, 48 kHz
+    return { blocks: blocks.filter(b => b.ms < dur * 1000), head };
+  },
+  async render(V, r) {
+    const v = V.v, fps = v.fps, dur = v.duration, total = V.total, [W, H] = V.size, { name, mkv, cfg } = await this.pick(W, H, fps, v.codec), audio = v.audio ? await this.audio(V.events, dur, v.volume / 100) : null;
+    const blocks = []; let err = null, wake = null; const poke = () => { if (wake) { wake(); wake = null; } };
+    const enc = new VideoEncoder({ output: c => { const b = new Uint8Array(c.byteLength); c.copyTo(b); blocks.push({ ms: c.timestamp / 1000, b, key: c.type === 'key', tr: 1 }); r.n = blocks.length; poke(); }, error: e => { err = e; poke(); } });
+    try {
+      enc.configure(cfg); enc.ondequeue = poke; const t0 = performance.now(), rate = () => blocks.length / (performance.now() - t0) * 1000, chan = new MessageChannel(), breathe = () => new Promise(ok => { chan.port1.onmessage = ok; chan.port2.postMessage(0); });
+      const show = () => { const q = rate(); V.progress(r, blocks.length, blocks.length > 5 ? (total - blocks.length) / q : null, blocks.length > 5 ? q : 0); };
+      for (let i = 0; i < total && !r.cancel && !err; i++) {
+        v.t = i / fps; V.scene.draw(V.ctx, v.t, 1); const f = new VideoFrame($('#vcanvas'), { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps), alpha: 'discard' }); enc.encode(f, { keyFrame: i % (fps * 2) === 0 }); f.close(); show();
+        while (enc.encodeQueueSize > 3 && !err && !r.cancel) await new Promise(ok => { wake = ok; setTimeout(ok, 500); }); await breathe();
+      }
+      if (err) throw err; if (r.cancel) return { blob: new Blob([]), codec: name }; const iv = setInterval(show, 100); try { await enc.flush(); } finally { clearInterval(iv); } if (err) throw err; show();
+      return { blob: this.mux({ W, H, fps, dur, mkv, video: blocks, audio }), codec: name };
+    } finally { if (enc.state !== 'closed') enc.close(); }
+  },
+  /** Muxer WebM minimal: header, info, track, cues (agar bisa digeser), lalu cluster. */
+  mux({ W, H, fps, dur, mkv, video, audio }) {
+    const te = new TextEncoder(), cat = l => { const o = new Uint8Array(l.reduce((a, b) => a + b.length, 0)); let p = 0; for (const b of l) { o.set(b, p); p += b.length; } return o; };
+    const idb = id => { const o = []; for (let n = id; n > 0; n = Math.floor(n / 256)) o.unshift(n & 255); return Uint8Array.from(o); }, size = n => { const o = new Uint8Array(8), d = new DataView(o.buffer); d.setUint32(0, 0x01000000 + Math.floor(n / 4294967296)); d.setUint32(4, n >>> 0); return o; };
+    const el = (id, ...p) => { const body = cat(p); return cat([idb(id), size(body.length), body]); }, u = (id, n) => el(id, n ? idb(n) : new Uint8Array(1)), u4 = (id, n) => { const o = new Uint8Array(4); new DataView(o.buffer).setUint32(0, n); return el(id, o); }, f8 = (id, n) => { const o = new Uint8Array(8); new DataView(o.buffer).setFloat64(0, n); return el(id, o); }, str = (id, t) => el(id, te.encode(t));
+    const ebml = el(0x1A45DFA3, u(0x4286, 1), u(0x42F7, 1), u(0x42F2, 4), u(0x42F3, 8), str(0x4282, 'webm'), u(0x4287, 4), u(0x4285, 2));
+    const info = el(0x1549A966, u(0x2AD7B1, 1000000), str(0x4D80, 'VoxelMorph'), str(0x5741, 'VoxelMorph AI Studio'), f8(0x4489, dur * 1000));
+    const tracks = [el(0xAE, u(0xD7, 1), u(0x73C5, 1), u(0x83, 1), u(0x9C, 0), str(0x86, mkv), u(0x23E383, Math.round(1e9 / fps)), el(0xE0, u(0xB0, W), u(0xBA, H)))];
+    if (audio) tracks.push(el(0xAE, u(0xD7, 2), u(0x73C5, 2), u(0x83, 2), u(0x9C, 0), str(0x86, 'A_OPUS'), u(0x56AA, Math.round((audio.head[10] + audio.head[11] * 256) / 48000 * 1e9)), u(0x56BB, 80000000), el(0x63A2, audio.head), el(0xE1, f8(0xB5, 48000), u(0x9F, 2))));
+    const trk = el(0x1654AE6B, ...tracks), all = [...video, ...(audio ? audio.blocks : [])].sort((a, b) => a.ms - b.ms || a.tr - b.tr), groups = []; for (const b of all) { if (!groups.length || (b.tr === 1 && b.key)) groups.push({ ms: Math.round(b.ms), l: [] }); groups[groups.length - 1].l.push(b); }
+    const clusters = groups.map(g => el(0x1F43B675, u4(0xE7, g.ms), ...g.l.map(b => { const h = new Uint8Array(4), d = new DataView(h.buffer); h[0] = 0x80 | b.tr; d.setInt16(1, Math.round(b.ms) - g.ms); h[3] = b.key ? 0x80 : 0; return el(0xA3, h, b.b); })));
+    const cues = at => el(0x1C53BB6B, ...groups.map((g, i) => el(0xBB, u4(0xB3, g.ms), el(0xB7, u(0xF7, 1), u4(0xF1, at[i]))))), base = info.length + trk.length + cues(groups.map(() => 0)).length; let p = base; const at = clusters.map(c => { const q = p; p += c.length; return q; });
+    return new Blob([ebml, idb(0x18538067), size(p), info, trk, cues(at), ...clusters], { type: 'video/webm' });
+  }
+};
+
+/* =====================================================================
+   MODUL 10. VIDEO SEQUENCER: pratinjau, timeline, dan perekaman
+   ===================================================================== */
+const Video = {
+  scene: null, dirty: true, raf: 0, timer: 0, strip: null, last: 0, rec: null,
+  get v() { return StudioState.video; },
+  get size() { return RATIOS[this.v.ratio]; },
+  get total() { return this.v.duration * this.v.fps; },
+
+  /** Codec yang didukung, urutan otomatis: VP9, VP8, WebM umum, MP4. */
+  codecs() {
+    if (!window.MediaRecorder) return {}; const a = this.v.audio, ok = l => l.find(m => MediaRecorder.isTypeSupported(m));
+    const vp9 = ok(a ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp9'] : ['video/webm;codecs=vp9']), vp8 = ok(a ? ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8'] : ['video/webm;codecs=vp8']);
+    const mp4 = ok(a ? ['video/mp4;codecs=avc1.64002A,mp4a.40.2', 'video/mp4;codecs=avc1.64002A,opus', 'video/mp4'] : ['video/mp4;codecs=avc1.64002A', 'video/mp4']); return { auto: vp9 || vp8 || ok(['video/webm']) || mp4, vp9, vp8, mp4 };
+  },
+  mime() { const c = this.codecs(); return c[this.v.codec] || c.auto; },
+
+  invalidate() { this.dirty = true; clearTimeout(this.timer); if (StudioState.tab === 'video') this.timer = setTimeout(() => this.build(), 60); },
+  build() {
+    const s = StudioState; if (!s.photo || this.rec || s.tab !== 'video' || !Engine.gl || Engine.lost) return; const [W, H] = this.size, src = Studio.source();
+    try { this.scene = new Scene({ W, H, style: s.style, move: this.v.move, dur: this.v.duration, source: src.source, key: src.key, sw: src.w, sh: src.h, engineStyle: src.style, params: s.params }); }
+    catch (e) { console.error(e); toast('Scene gagal dibuat: ' + e.message, 'bad'); return; }
+    this.dirty = false; this.events = Synth.score(s.style, this.v.duration); this.v.t = Math.min(this.v.t, this.v.duration - .001); this.setScale(.6); this.buildStrip(); this.layout(); this.frame(); if (this.v.playing) this.audioStart();
+  },
+  setScale(k) { const c = $('#vcanvas'), [W, H] = this.size; this.k = k; const w = Math.round(W * k), h = Math.round(H * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } this.ctx = c.getContext('2d', { alpha: false }); },
+  /** Ukuran tampilan mengikuti rasio, resolusi piksel tetap terpisah. */
+  layout() {
+    const b = $('#vwrap'), [W, H] = this.size, k = Math.min(b.clientWidth / W, b.clientHeight / H); if (!(k > 0)) return; for (const e of [$('#vcanvas'), $('#vresult')]) { e.style.width = W * k + 'px'; e.style.height = H * k + 'px'; }
+    const sf = $('#vsafe'), c = $('#vcanvas').getBoundingClientRect(), o = $('#viewBox').getBoundingClientRect(); sf.hidden = !this.v.safe || !!this.v.result; if (!sf.hidden) { sf.innerHTML = ''; Object.assign(sf.style, { left: c.left - o.left + 'px', top: c.top - o.top + 'px', width: c.width + 'px', height: c.height + 'px', border: '0' }); const g = document.createElement('canvas'), d = devicePixelRatio || 1; g.width = c.width * d; g.height = c.height * d; g.style.cssText = 'width:100%;height:100%'; const x = g.getContext('2d'); x.scale(d, d); drawSafe(x, { x: 0, y: 0, w: c.width, h: c.height }); x.strokeStyle = 'rgba(255,255,255,.4)'; for (const q of [1 / 3, 2 / 3]) { x.strokeRect(c.width * q, 0, 0, c.height); x.strokeRect(0, c.height * q, c.width, 0); } sf.append(g); }
+    this.drawTimeline();
+  },
+  frame() { if (!this.scene) return; this.scene.draw(this.ctx, this.v.t, this.k); this.labels(); this.drawTimeline(); },
+  labels() { const f = Math.min(this.total, Math.floor(this.v.t * this.v.fps + 1e-3) + (this.v.playing || this.rec ? 1 : 0)); $('#frameText').innerHTML = `Frame <b>${f}</b> / ${this.total}`; $('#timeText').textContent = `${this.v.t.toFixed(2)} / ${this.v.duration.toFixed(2)} dtk`; },
+
+  /* ---------- Pratinjau ---------- */
+  play() { if (this.rec || !this.scene) return; if (this.v.result) this.showEditor(); this.v.playing = true; if (this.v.t >= this.v.duration - .02) this.v.t = 0; this.audioStart(); this.last = performance.now(); this.playIcon(); this.raf = requestAnimationFrame(n => this.loop(n)); },
+  pause() { cancelAnimationFrame(this.raf); this.raf = 0; this.v.playing = false; Synth.stop(); this.playIcon(); },
+  toggle() { if (this.rec) return; const r = $('#vresult'); if (this.v.result && !r.hidden) { if (r.paused) r.play().catch(() => {}); else r.pause(); return; } this.v.playing ? this.pause() : this.play(); },
+  playIcon() { $('use', $('#btnPlay')).setAttribute('href', this.v.playing ? '#i-pause' : '#i-play'); },
+  loop(now) { if (!this.v.playing) return; this.v.t += Math.min(.1, Math.max(0, now - this.last) / 1000); this.last = now; if (this.v.t >= this.v.duration) { this.v.t = 0; this.audioStart(); } this.frame(); this.raf = requestAnimationFrame(n => this.loop(n)); },
+  audioStart() { Synth.stop(); if (!this.v.audio || !this.v.playing) return; const c = Synth.ensure(); if (!c) return; c.resume(); Synth.live = Synth.play(this.events, { offset: this.v.t, dur: this.v.duration, volume: this.v.volume / 100, outputs: [c.destination] }); },
+  seek(t) { this.v.t = clamp(t, 0, this.v.duration - .001); if (this.v.playing) this.audioStart(); this.frame(); },
+  reset() { this.pause(); this.v.t = 0; if (this.v.result) this.showEditor(); this.frame(); },
+
+  /* ---------- Timeline ---------- */
+  buildStrip() {
+    const n = 14, h = 60, [W, H] = this.size, k = h / H, w = Math.ceil(W * k); this.strip = sprite(w * n, h, x => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); for (let i = 0; i < n; i++) { this.scene.draw(g, (i + .5) / n * this.v.duration, k); x.drawImage(c, i * w, 0); } });
+  },
+  drawTimeline() {
+    const c = $('#tl'), d = Math.min(devicePixelRatio || 1, 2), W = c.clientWidth, H = c.clientHeight; if (!W) return; if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+    const x = c.getContext('2d'), v = this.v, rul = 18, gap = 5, clipH = Math.round((H - rul - gap) * .58), ay = rul + clipH + gap, ah = H - ay; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
+    x.font = '500 10.5px "JetBrains Mono",monospace'; x.textBaseline = 'top'; for (let i = 0; i <= v.duration * 2; i++) { const px = i / 2 / v.duration * (W - 1); x.fillStyle = i % 2 ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.32)'; x.fillRect(px, i % 2 ? 11 : 6, 1, i % 2 ? 5 : 10); if (!(i % 2) && i / 2 < v.duration) { x.fillStyle = '#A1A1AA'; x.fillText(i / 2 + 's', px + (i ? 5 : 12), 2); } }
+    x.save(); x.beginPath(); x.roundRect(0, rul, W, clipH, 7); x.clip(); x.fillStyle = '#18181f'; x.fillRect(0, rul, W, clipH);
+    if (this.strip) { const s = this.strip, sw = s.width / 14, tw = sw * clipH / s.height, n = Math.ceil(W / tw); for (let i = 0; i < n; i++) x.drawImage(s, Math.min(13, Math.floor((i + .5) * tw / W * 14)) * sw, 0, sw, s.height, i * tw, rul, tw + .5, clipH); }
+    x.strokeStyle = 'rgba(255,149,0,.95)'; x.lineWidth = 1.5; x.beginPath(); for (let i = 0; i <= 60; i++) { const y = rul + clipH - 5 - easeInOutCubic(i / 60) * (clipH - 10); i ? x.lineTo(i / 60 * W, y) : x.moveTo(0, y); } x.stroke(); x.restore();
+    x.fillStyle = '#131319'; x.beginPath(); x.roundRect(0, ay, W, ah, 7); x.fill();
+    if (v.audio && this.events) for (const e of this.events) { const px = e.t / v.duration * W, w = Math.max(2, e.d / v.duration * W - 1.5), drum = e.f < 70 || e.type === 'hat' || e.type === 'snare', y = drum ? ay + ah - 5 : ay + 4 + (1 - clamp(Math.log2(e.f / 60) / 5)) * (ah - 13); x.fillStyle = drum ? 'rgba(161,161,170,.6)' : e.type === 'pad' ? 'rgba(255,107,0,.45)' : 'rgba(255,149,0,.85)'; x.fillRect(px, y, w, 2.5); }
+    else { x.fillStyle = '#A1A1AA'; x.font = '500 11.5px "Plus Jakarta Sans",sans-serif'; x.textBaseline = 'middle'; x.fillText('Tanpa suara', 10, ay + ah / 2 + 1); }
+    const px = clamp(v.t / v.duration) * (W - 2); x.fillStyle = '#FF6B00'; x.fillRect(px, 6, 2, H - 6); x.beginPath(); x.moveTo(px - 6, 0); x.lineTo(px + 8, 0); x.lineTo(px + 8, 6); x.lineTo(px + 1, 13); x.lineTo(px - 6, 6); x.fill();
+  },
+  bind() {
+    const c = $('#tl'); let on = false; const go = e => { const r = c.getBoundingClientRect(); this.seek((e.clientX - r.left) / r.width * this.v.duration); };
+    c.addEventListener('pointerdown', e => { if (this.rec || !this.scene) return; if (this.v.result) this.showEditor(); on = true; c.setPointerCapture(e.pointerId); go(e); }); c.addEventListener('pointermove', e => { if (on) go(e); }); const up = () => { on = false; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    new ResizeObserver(() => { if (StudioState.tab === 'video') this.layout(); }).observe($('#viewBox'));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.v.playing) this.pause(); this.hold(true); } else this.hold(false); });
+  },
+
+  /* ---------- Perekaman ---------- */
+  /** Tab tersembunyi menghentikan rAF, jadi rekaman dijeda dan dilanjutkan, bukan dibiarkan macet. */
+  hold(h) {
+    const r = this.rec; if (!r || !r.t0 || !r.mr || r.done) return;
+    if (h && !r.held) { r.held = performance.now(); r.mr.pause(); if (r.ac) r.ac.suspend(); }
+    else if (!h && r.held) { const at = r.held; r.held = 0; if (r.ac) r.ac.resume(); r.mr.resume(); r.t0 += performance.now() - at; toast('Rekaman sempat dijeda karena tab disembunyikan.'); }
+  },
+  async record() {
+    const s = StudioState, v = this.v; if (s.busy || !s.photo) return; const precise = v.mode === 'precise' && Precise.available, mime = this.mime();
+    if (!precise && (!mime || !HTMLCanvasElement.prototype.captureStream)) return toast('Browser ini tidak mendukung perekaman video.', 'bad');
+    this.pause(); this.showEditor(); this.clearResult(); if (this.dirty) this.build(); if (!this.scene) return;
+    const total = this.total, fps = v.fps, dur = v.duration, [W, H] = this.size, r = this.rec = { t0: 0, n: 0, lastF: -1, held: 0, done: false, cancel: false, ui: 0 };
+    setBusy(true); $('#recPanel').hidden = false; $('#btnRecord').hidden = true; $('#recBadge').hidden = false; $('#recBadge').textContent = precise ? 'RENDER' : 'REKAM'; $('#recBar').style.width = '0'; $('#recFrame').textContent = `Frame 0 / ${total}`; $('#recEta').textContent = 'Menyiapkan'; $('#recFps').textContent = '-';
+    if (innerWidth <= 900) setSection('render');
+    try {
+      this.setScale(1); for (const q of [0, .3, .6, .9]) { this.scene.draw(this.ctx, q * dur, 1); await nextFrame(); } // pemanasan: unggah tekstur ke GPU
+      const t0 = performance.now(); let out;
+      if (precise) { try { out = await Precise.render(this, r); } catch (e) { if (r.cancel || !mime) throw e; console.warn('Mode Presisi gagal:', e); toast('Mode Presisi tidak tersedia di perangkat ini. Beralih ke perekaman real-time.'); out = await this.captureSafe(r, mime, false); } }
+      else out = await this.captureSafe(r, mime, Precise.available);
+      if (r.cancel) { toast('Render dibatalkan.'); return; }
+      $('#recEta').textContent = 'Menyusun berkas'; if (!out.blob.size) throw new Error('Berkas rekaman kosong');
+      const fin = out.blob.type === 'video/webm' ? await WebM.finalize(out.blob, fps) : { blob: out.blob, frames: await countMp4Frames(out.blob), ms: dur * 1000 };
+      v.t = dur * .5; this.scene.draw(this.ctx, v.t, 1); const thumb = await makeThumb($('#vcanvas')), got = fin.frames ?? r.n;
+      v.result = { blob: fin.blob, thumb, w: W, h: H, fps, dur, style: s.style, total, drawn: r.n, frames: fin.frames, ms: fin.ms, codec: out.codec, took: performance.now() - t0, name: `voxelmorph-${s.style}-${W}x${H}-${fps}fps-${dur}s.${out.blob.type === 'video/mp4' ? 'mp4' : 'webm'}` };
+      const low = got < total * .92; toast(low ? `Video selesai, tetapi hanya ${Math.round(got / dur)} fps dari target ${fps}.` : 'Video selesai dirender.', low ? '' : 'ok', 6500);
+    } catch (e) { if (r.cancel) toast('Render dibatalkan.'); else { console.error(e); toast('Render gagal: ' + (e.message || e.name), 'bad'); } }
+    finally { r.done = true; cancelAnimationFrame(this.raf); this.rec = null; v.t = 0; $('#recPanel').hidden = true; $('#btnRecord').hidden = false; $('#recBadge').hidden = true; setBusy(false); this.setScale(.6); this.frame(); if (v.result) this.showResult(); }
+  },
+  /** Memperbarui penghitung frame, bar, dan estimasi, paling sering tiap 90 ms agar tidak membebani render. */
+  progress(r, done, eta, rate) {
+    const now = performance.now(), total = this.total; if (now - r.ui < 90 && done < total) return; r.ui = now; const f1 = n => n.toFixed(1).replace('.', ',');
+    $('#recFrame').textContent = `Frame ${done} / ${total}`; $('#recBar').style.width = done / total * 100 + '%'; $('#recEta').textContent = eta == null ? 'Menghitung' : f1(Math.max(0, eta)) + ' dtk'; $('#recFps').textContent = rate ? f1(rate) + ' fps' : '-'; this.labels(); this.drawTimeline();
+  },
+  /** MediaRecorder kadang tidak mengirim frame sama sekali di perangkat lemah. Hasil kosong dialihkan ke mode Presisi, atau diulang bila WebCodecs tidak ada. */
+  async captureSafe(r, mime, canPrecise) {
+    for (let i = 0; ; i++) {
+      Object.assign(r, { t0: 0, n: 0, lastF: -1, done: false, mr: null }); const out = await this.captureLive(r, mime); if (r.cancel) return out;
+      const frames = !out.blob.size ? 0 : out.blob.type === 'video/webm' ? (await WebM.finalize(out.blob, this.v.fps)).frames : await countMp4Frames(out.blob);
+      if (out.blob.size && (frames === null || frames > this.total * .1)) return out;
+      if (canPrecise) { toast('Perekam real-time tidak merespons. Beralih ke mode Presisi.'); Object.assign(r, { t0: 0, n: 0, lastF: -1, mr: null }); return Precise.render(this, r); }
+      if (i >= 2) return out; toast('Perekam belum siap, mengulang rekaman.');
+    }
+  },
+  /** Mode Real-time: canvas.captureStream + MediaRecorder, audio lewat MediaStreamDestination. */
+  async captureLive(r, mime) {
+    const v = this.v, total = this.total, fps = v.fps, dur = v.duration; let stream, stopAudio;
+    try {
+      v.t = 0; this.scene.draw(this.ctx, 0, 1); stream = $('#vcanvas').captureStream(fps); let dest; const chunks = [];
+      if (v.audio) { r.ac = Synth.ensure(); if (r.ac) { await r.ac.resume(); dest = r.ac.createMediaStreamDestination(); stream.addTrack(dest.stream.getAudioTracks()[0]); } }
+      const make = st => new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: VIDEO_BPS, audioBitsPerSecond: 160000 });
+      // Perekam pancingan: proses encoder pertama kali menyala bisa memakan beberapa detik, jangan sampai memotong awal video.
+      await new Promise(ok => { const p = make(new MediaStream(stream.getVideoTracks())), t0 = performance.now(); let got = false; p.ondataavailable = e => { if (e.data.size) got = true; }; p.onstop = p.onerror = ok; p.start(100); const kick = () => { this.scene.draw(this.ctx, 0, 1); if (got || r.cancel || performance.now() - t0 > 4000) { if (p.state !== 'inactive') p.stop(); else ok(); } else setTimeout(kick, 33); }; kick(); });
+      const mr = r.mr = make(stream); mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      const ended = new Promise((ok, no) => { mr.onstop = ok; mr.onerror = e => no(e.error || new Error('Perekam berhenti')); }); ended.catch(() => {});
+      mr.start(1000); // jangan menunggu onstart: Chrome baru memicunya setelah frame pertama masuk
+      if (dest) stopAudio = Synth.play(this.events, { dur, volume: v.volume / 100, outputs: [dest, r.ac.destination] });
+      await new Promise(ok => {
+        const tick = now => {
+          if (r.cancel || mr.state === 'inactive') return ok(); if (r.held) { this.raf = requestAnimationFrame(tick); return; } if (!r.t0) r.t0 = now;
+          const el = now - r.t0, f = Math.round(el * fps / 1000); if (el >= dur * 1000 - 2) return ok();
+          if (f !== r.lastF && f < total) { v.t = f / fps; this.scene.draw(this.ctx, v.t, 1); r.lastF = f; r.n++; }
+          this.progress(r, Math.min(total, r.lastF + 1), dur - el / 1000, el > 300 ? r.n / el * 1000 : 0); this.raf = requestAnimationFrame(tick);
+        }; this.raf = requestAnimationFrame(tick);
+      });
+      r.done = true; cancelAnimationFrame(this.raf); if (mr.state !== 'inactive') mr.stop();
+      await Promise.race([ended, new Promise((_, no) => setTimeout(() => no(new Error('Encoder tidak merespons')), 20000))]);
+      const mt = mr.mimeType || mime; return { blob: new Blob(chunks, { type: mt.split(';')[0] }), codec: /vp0?9/.test(mt) ? 'VP9' : /vp0?8/.test(mt) ? 'VP8' : /avc1/.test(mt) ? 'H.264' : mt };
+    } finally { if (stopAudio) stopAudio(); if (stream) stream.getTracks().forEach(t => t.stop()); try { if (r.mr && r.mr.state !== 'inactive') r.mr.stop(); } catch (e) { /* sudah berhenti */ } }
+  },
+  cancel() { if (this.rec) { this.rec.cancel = true; if (this.rec.held) this.hold(false); } },
+  showResult() {
+    const r = this.v.result, el = $('#vresult'), row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`, num = n => n.toFixed(1).replace('.', ','); el.src = Urls.set('vresult', r.blob); el.hidden = false; $('#vcanvas').hidden = true; el.play().catch(() => { el.muted = true; el.play().catch(() => {}); });
+    $('#resPanel').hidden = false; const got = r.frames ?? r.drawn; $('#resMeta').innerHTML = row('Resolusi', fmtDim(r.w, r.h)) + row('Durasi', num((r.ms || r.dur * 1000) / 1000) + ' dtk') + row('Frame terekam', `${got} / ${r.total}`) + row('Laju nyata', num(got / r.dur) + ' fps') + row('Lama render', num(r.took / 1000) + ' dtk') + row('Codec', r.codec) + row('Ukuran', fmtSize(r.blob.size));
+    $('#resNote').textContent = got < r.total * .92 ? 'Sebagian frame terlewat karena perekaman berjalan real-time. Gunakan mode Presisi agar semua frame utuh.' : ''; $('#btnSaveVideo').disabled = false; this.layout(); const p = $('#resPanel'); if (innerWidth <= 900) p.scrollIntoView({ block: 'start' });
+  },
+  showEditor() { const el = $('#vresult'); el.pause(); el.hidden = true; $('#vcanvas').hidden = false; this.v.result && ($('#resPanel').hidden = false); this.layout(); },
+  clearResult() { const el = $('#vresult'); el.removeAttribute('src'); el.load(); Urls.drop('vresult'); this.v.result = null; $('#resPanel').hidden = true; },
+  async save() { const r = this.v.result; if (!r) return; $('#btnSaveVideo').disabled = true; try { await Gallery.add({ kind: 'video', name: r.name, style: r.style, w: r.w, h: r.h, dur: r.dur, fps: r.fps, blob: r.blob, thumb: r.thumb }); toast('Video tersimpan di Galeri Lokal.', 'ok'); } catch (e) { $('#btnSaveVideo').disabled = false; toast('Gagal menyimpan: ' + e.message, 'bad'); } },
+  leave() { this.pause(); clearTimeout(this.timer); $('#vresult').pause(); }
+};
+
+/* =====================================================================
+   MODUL 11. GALERI LOKAL (IndexedDB)
+   ===================================================================== */
+const Gallery = {
+  db: null,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((ok, no) => {
+      if (!window.indexedDB) return no(new Error('IndexedDB tidak tersedia')); const q = indexedDB.open('voxelmorph-studio', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('items', { keyPath: 'id', autoIncrement: true });
+      q.onsuccess = () => { this.db = q.result; this.db.onversionchange = () => { this.db.close(); this.db = null; }; ok(this.db); }; q.onerror = () => no(new Error('Penyimpanan browser diblokir')); q.onblocked = () => no(new Error('Tutup tab VoxelMorph lain'));
+    });
+  },
+  async tx(mode, fn) {
+    const db = await this.open();
+    return new Promise((ok, no) => { const t = db.transaction('items', mode), r = fn(t.objectStore('items')); t.oncomplete = () => ok(r && r.result); t.onabort = t.onerror = () => { const e = t.error || (r && r.error); no(new Error(e && e.name === 'QuotaExceededError' ? 'Ruang penyimpanan browser penuh' : 'Operasi galeri gagal')); }; });
+  },
+  add(item) { return this.tx('readwrite', s => s.add({ ...item, date: Date.now() })); },
+  all() { return this.tx('readonly', s => s.getAll()); },
+  get(id) { return this.tx('readonly', s => s.get(id)); },
+  async render() {
+    Urls.dropPrefix('thumb'); const box = $('#gItems'); box.textContent = ''; let items = []; try { items = await this.all(); } catch (e) { toast('Galeri tidak dapat dibuka: ' + e.message, 'bad'); }
+    items.reverse(); const bytes = items.reduce((a, i) => a + i.blob.size, 0); $('#gEmpty').hidden = items.length > 0; $('#btnClear').hidden = !items.length; $('#gInfo').textContent = items.length ? `${items.length} karya, ${fmtSize(bytes)} di perangkat ini` : '';
+    for (const it of items) {
+      const el = document.createElement('article'); el.className = 'gcard'; const title = STYLES[it.style] ? STYLES[it.style].name : it.style;
+      el.innerHTML = `<button class="thumb" aria-label="Buka pratinjau"><img alt=""><span class="kind"></span></button><div class="info"><div class="min-w-0"><b class="truncate" style="display:block"></b><span class="hint"></span></div><div class="flex gap-2 acts"><button class="btn flex-1" data-a="down" title="Unduh ulang">${icon('down')}Unduh</button><button class="btn icon danger" data-a="del" title="Hapus" aria-label="Hapus">${icon('trash')}</button></div></div>`;
+      $('img', el).src = Urls.set('thumb' + it.id, it.thumb); $('img', el).alt = title; $('.kind', el).textContent = it.kind === 'video' ? `Video ${it.dur} dtk` : 'Foto'; $('b', el).textContent = title; $('.hint', el).textContent = `${fmtDim(it.w, it.h)}, ${fmtSize(it.blob.size)}`;
+      $('.thumb', el).onclick = () => this.preview(it.id); $('[data-a=down]', el).onclick = () => download(it.blob, it.name); $('[data-a=del]', el).onclick = () => confirmBox('Hapus karya ini?', 'Berkas dihapus permanen dari galeri browser.', 'Hapus', async () => { await this.tx('readwrite', s => s.delete(it.id)); toast('Karya dihapus.', 'ok'); this.render(); });
+      box.append(el);
+    }
+  },
+  async preview(id) {
+    const it = await this.get(id); if (!it) return; const url = Urls.set('preview', it.blob), m = $('#pvMedia'), el = document.createElement(it.kind === 'video' ? 'video' : 'img'); if (it.kind === 'video') Object.assign(el, { controls: true, autoplay: true, loop: true, playsInline: true }); else el.alt = it.name; el.src = url; m.replaceChildren(el);
+    $('#pvT').textContent = STYLES[it.style] ? STYLES[it.style].name : it.style; $('#pvI').textContent = `${fmtDim(it.w, it.h)}${it.fps ? `, ${it.fps} fps` : ''}, ${fmtSize(it.blob.size)}, ${new Date(it.date).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}`; $('#pvDown').onclick = () => download(it.blob, it.name); $('#dlgPreview').showModal();
+  },
+  clear() { confirmBox('Bersihkan galeri?', 'Semua foto dan video di galeri ini dihapus permanen.', 'Hapus Semua', async () => { await this.tx('readwrite', s => s.clear()); toast('Galeri dibersihkan.', 'ok'); this.render(); }); }
+};
+function confirmBox(title, body, ok, fn) { const d = $('#dlgConfirm'); $('#cfT').textContent = title; $('#cfB').textContent = body; $('#cfOk').textContent = ok; $('#cfOk').onclick = async () => { d.close(); try { await fn(); } catch (e) { toast(e.message, 'bad'); } }; d.showModal(); }
+
+/* =====================================================================
+   MODUL 12. ANTARMUKA, KUNCI RENDER, DAN PINTASAN
+   ===================================================================== */
+function setStatus(text, kind = '') { $('#statusDot').className = 'dot ' + (Engine.gl ? kind : 'bad'); $('#statusText').textContent = text || (Engine.gl ? `${Engine.gpu} · ${StudioState.engine === 'ai' ? 'AI Gemini' : 'Local Pro'}` : 'WebGL2 tidak tersedia'); $('#status').title = $('#statusText').textContent; }
+/** Mengunci semua kontrol selama render. progress null berarti lama proses tidak diketahui. */
+function setBusy(on, text, progress) {
+  StudioState.busy = on; $('#sideLeft').inert = on; $$('#sideRight .btn:not(#btnCancel),#sideRight .seg button,.maintab,#btnSettings,.tools .btn,#btnPlay,#btnVSafe,#sheetTabs button').forEach(b => { if (on) { b.dataset.was = b.disabled ? '1' : ''; b.disabled = true; } else if ('was' in b.dataset) { b.disabled = b.dataset.was === '1'; delete b.dataset.was; } });
+  $('#loading').hidden = !(on && text); if (text) { $('#loadingText').textContent = text; $('#loadingBar').parentElement.hidden = progress === null; setProgress(progress || 0); }
+}
+function setProgress(p, text) { $('#loadingBar').style.width = p * 100 + '%'; if (text) $('#loadingText').textContent = text; }
+
+function paintRange(r) { const a = +r.min, b = +r.max, p = (r.value - a) / (b - a) * 100, z = a < 0 ? -a / (b - a) * 100 : 0; r.style.setProperty('--a', Math.min(z, p) + '%'); r.style.setProperty('--b', Math.max(z, p) + '%'); }
+function syncUI() {
+  const s = StudioState, v = s.video, press = (sel, val) => $$(sel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(val))));
+  $$('.style').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === s.style))); $('#vStyle').value = s.style;
+  for (const [k] of SLIDERS) { const r = $('#sl-' + k); r.value = s.params[k]; r.previousElementSibling.lastChild.textContent = (r.min < 0 && s.params[k] > 0 ? '+' : '') + s.params[k]; paintRange(r); } $('#sl-detail').previousElementSibling.firstChild.textContent = 'Detail / ' + STYLES[s.style].detail;
+  press('[data-seg=ratio] button', v.ratio); press('[data-seg=duration] button', v.duration); press('[data-seg=fps] button', v.fps); press('[data-seg=engine] button', s.engine); press('.move', v.move); press('[data-seg=mode] button', v.mode);
+  $('#modeHint').textContent = v.mode === 'precise' ? 'Setiap frame dikodekan berurutan. Lebih lama, tanpa frame terlewat.' : 'Direkam sambil diputar. Frame bisa terlewat di perangkat lambat.'; $$('#vCodec option').forEach(o => { o.disabled = o.value === 'mp4' && v.mode === 'precise'; }); if (v.mode === 'precise' && v.codec === 'mp4') v.codec = 'auto';
+  $('#audioToggle').setAttribute('aria-checked', String(v.audio)); $('#audioDesc').textContent = STYLES[s.style].audio === 'chip' ? 'Chiptune retro' : 'Ambient synth pad'; $('#vol').value = v.volume; $('#volOut').textContent = v.volume; paintRange($('#vol'));
+  const [W, H] = RATIOS[v.ratio], m = Video.mime(); $('#vRes').textContent = fmtDim(W, H); $('#vFrames').textContent = v.duration * v.fps; $('#vMime').textContent = !m ? 'Tidak didukung' : /vp9/.test(m) ? 'WebM VP9' : /vp8/.test(m) ? 'WebM VP8' : /mp4/.test(m) ? 'MP4 H.264' : 'WebM'; $('#vCodec').value = v.codec;
+  $('#btnGrid').setAttribute('aria-pressed', String(s.view.grid)); $('#btnSafe').setAttribute('aria-pressed', String(s.view.safe)); $('#btnVSafe').setAttribute('aria-pressed', String(v.safe));
+  $('#btnAI').hidden = s.engine !== 'ai'; $('#engineHint').textContent = s.engine === 'local' ? 'Diproses di GPU perangkat ini. Foto tidak dikirim ke mana pun.' : activeAI() ? 'Menampilkan hasil Gemini. Slider tetap berlaku.' : 'Tekan tombol di bawah untuk mengirim foto ke Gemini.'; setStatus(); Video.labels();
+}
+function setStyle(id) { const s = StudioState; s.style = id; s.params = { ...STYLES[id].def }; syncUI(); Studio.invalidate(); Video.invalidate(); }
+function resetPhoto() { const s = StudioState; s.params = { ...STYLES[s.style].def }; if (s.view.sweep) Studio.sweep(false); s.view.split = .5; cancelAnimationFrame(Studio.renderRaf); Studio.renderRaf = 0; Studio.fit(); syncUI(); Studio.invalidate(); Video.invalidate(); }
+
+const SECTIONS = { photo: [['source', 'Foto'], ['style', 'Gaya'], ['adjust', 'Atur'], ['export', 'Ekspor']], video: [['format', 'Format'], ['camera', 'Kamera'], ['audio', 'Suara'], ['render', 'Render']] };
+function setSection(sec) { $$('.sec').forEach(e => e.classList.toggle('on', e.dataset.sec === sec)); $$('.side').forEach(e => e.classList.toggle('on', !!$('.sec.on', e))); $$('#sheetTabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sec === sec))); }
+function setTab(tab) {
+  const s = StudioState; if (s.busy || !['photo', 'video', 'gallery'].includes(tab)) return; Studio.stop(); Video.leave(); s.tab = tab; document.body.dataset.tab = tab; $$('.maintab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  if (SECTIONS[tab]) { $('#sheetTabs').innerHTML = SECTIONS[tab].map(([k, n]) => `<button data-sec="${k}">${n}</button>`).join(''); setSection(tab === 'photo' ? 'style' : 'format'); }
+  if (tab === 'photo') Studio.invalidate(); if (tab === 'video') { if (Video.dirty || !Video.scene) Video.invalidate(); requestAnimationFrame(() => Video.layout()); } if (tab === 'gallery') Gallery.render(); else Urls.dropPrefix('thumb');
+}
+
+function buildUI() {
+  for (const [id, label] of Samples.list) { const b = document.createElement('button'); b.className = 'sample'; b.dataset.id = id; b.title = label; b.setAttribute('aria-label', label); const c = document.createElement('canvas'); c.width = 180; c.height = 135; c.getContext('2d').drawImage(Samples.draw(id, 270, 180), 0, 0, 180, 135); b.append(c); b.onclick = () => Studio.loadSample(id); $('#samples').append(b); }
+  for (const [id, st] of Object.entries(STYLES)) { const b = document.createElement('button'); b.className = 'style'; b.dataset.id = id; b.innerHTML = `<canvas width="288" height="180"></canvas><span>${st.name}</span>`; b.onclick = () => setStyle(id); $('#styles').append(b); $('#vStyle').append(new Option(st.name, id)); }
+  for (const [k, label, min, max] of SLIDERS) { const l = document.createElement('label'); l.className = 'slider'; l.innerHTML = `<span class="row"><span>${label}</span><output></output></span><input type="range" id="sl-${k}" min="${min}" max="${max}">`; $('input', l).oninput = e => { StudioState.params[k] = +e.target.value; e.target.previousElementSibling.lastChild.textContent = (min < 0 && +e.target.value > 0 ? '+' : '') + e.target.value; paintRange(e.target); Studio.invalidate(); Video.dirty = true; }; $('#sliders').append(l); }
+  for (const [k, [name, path]] of Object.entries(MOVES)) { const b = document.createElement('button'); b.className = 'move'; b.dataset.v = k; b.innerHTML = `<svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>${name}`; b.onclick = () => { StudioState.video.move = k; syncUI(); Video.invalidate(); }; $('#moves').append(b); }
+  const c = Video.codecs(); [['auto', 'Otomatis'], ['vp9', 'WebM VP9'], ['vp8', 'WebM VP8'], ['mp4', 'MP4 H.264']].forEach(([k, n]) => { if (c[k] || k === 'auto') $('#vCodec').append(new Option(n, k)); });
+}
+function bindUI() {
+  const s = StudioState, v = s.video, drop = $('#drop'), file = $('#file');
+  $$('.maintab').forEach(b => b.onclick = () => setTab(b.dataset.tab)); $('#sheetTabs').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) setSection(b.dataset.sec); };
+  drop.onclick = () => file.click(); file.onchange = () => { Studio.loadFile(file.files[0]); file.value = ''; }; $('#btnSample').onclick = () => { const l = Samples.list, i = l.findIndex(([id]) => s.photo && s.photo.name === 'contoh-' + id); Studio.loadSample(l[(i + 1) % l.length][0]); };
+  let depth = 0; addEventListener('dragenter', e => { e.preventDefault(); depth++; drop.classList.add('over'); }); addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; drop.classList.remove('over'); } }); addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); depth = 0; drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f && s.tab !== 'gallery') Studio.loadFile(f); });
+  $('#btnResetAdj').onclick = $('#btnReset').onclick = resetPhoto; $('#btnZoom').onclick = () => Studio.fit(); $('#btnSweep').onclick = () => Studio.sweep(!s.view.sweep); $('#btnGrid').onclick = () => { s.view.grid = !s.view.grid; syncUI(); Studio.draw(); }; $('#btnSafe').onclick = () => { s.view.safe = !s.view.safe; syncUI(); Studio.draw(); };
+  $$('[data-seg] button').forEach(b => b.onclick = () => { const k = b.parentElement.dataset.seg, val = b.dataset.v; if (k === 'engine') { if (val === 'ai' && !AI.key) { AI.fallback('API key belum diisi'); return; } s.engine = val; syncUI(); Studio.invalidate(); Video.invalidate(); return; } v[k] = k === 'ratio' || k === 'mode' ? val : +val; syncUI(); if (k === 'mode') return; if (k === 'fps') { Video.labels(); return; } Video.invalidate(); });
+  $('#vStyle').onchange = e => setStyle(e.target.value); $('#vCodec').onchange = e => { v.codec = e.target.value; syncUI(); }; $('#audioToggle').onclick = () => { v.audio = !v.audio; syncUI(); if (v.playing) Video.audioStart(); Video.drawTimeline(); }; $('#vol').oninput = e => { v.volume = +e.target.value; $('#volOut').textContent = v.volume; paintRange(e.target); }; $('#vol').onchange = () => { if (v.playing) Video.audioStart(); };
+  $$('[data-export]').forEach(b => b.onclick = () => Studio.export(b.dataset.export)); $('#btnAI').onclick = () => AI.run(); $('#btnPlay').onclick = () => Video.toggle(); $('#btnVSafe').onclick = () => { v.safe = !v.safe; syncUI(); Video.layout(); }; $('#btnRecord').onclick = () => Video.record(); $('#btnCancel').onclick = () => Video.cancel(); $('#btnDownVideo').onclick = () => { if (v.result) download(v.result.blob, v.result.name); }; $('#btnSaveVideo').onclick = () => Video.save(); $('#btnBackEdit').onclick = () => { Video.showEditor(); Video.clearResult(); Video.frame(); };
+  $('#btnClear').onclick = () => Gallery.clear(); $('#btnGoStudio').onclick = () => setTab('photo');
+  // Dialog
+  $$('dialog').forEach(d => { d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); }); $('#dlgPreview').addEventListener('close', () => { $('#pvMedia').replaceChildren(); Urls.drop('preview'); });
+  $('#btnSettings').onclick = () => { $('#apiKey').value = AI.key; $('#apiModel').value = AI.store.get('model', 'gemini-3.1-flash-image'); $('#apiSize').value = AI.store.get('size', '1K'); $('#dlgApi').showModal(); };
+  $('#apiForm').onsubmit = e => { e.preventDefault(); const k = $('#apiKey').value.trim(); AI.store.set('model', $('#apiModel').value); AI.store.set('size', $('#apiSize').value); if (k) { const ok = AI.store.set('apiKey', k); toast(ok ? 'Pengaturan API disimpan.' : 'Browser memblokir penyimpanan.', ok ? 'ok' : 'bad'); } else { AI.store.del('apiKey'); toast('API key kosong. Local Pro Engine tetap dipakai.'); if (s.engine === 'ai') { s.engine = 'local'; syncUI(); Studio.invalidate(); } } $('#dlgApi').close(); };
+  $('#apiClear').onclick = () => { AI.store.del('apiKey'); $('#apiKey').value = ''; s.engine = 'local'; s.ai = null; syncUI(); Studio.invalidate(); Video.invalidate(); toast('API key dihapus dari browser.', 'ok'); };
+  // Pintasan: Space putar/jeda, R reset
+  const typing = e => $('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || /^(SELECT|TEXTAREA)$/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && e.target.type !== 'range') || e.target.tagName === 'VIDEO';
+  const spaceOk = e => e.code === 'Space' && !typing(e) && !(e.target.closest && e.target.closest('button') && e.target.matches(':focus-visible')) && s.tab !== 'gallery';
+  addEventListener('keydown', e => { if (spaceOk(e)) { e.preventDefault(); if (!e.repeat && !s.busy) s.tab === 'photo' ? Studio.sweep(!s.view.sweep) : Video.toggle(); } else if (e.key.toLowerCase() === 'r' && !typing(e) && !e.repeat && !s.busy) { if (s.tab === 'photo') resetPhoto(); else if (s.tab === 'video') Video.reset(); } });
+  addEventListener('keyup', e => { if (spaceOk(e)) e.preventDefault(); }); addEventListener('beforeunload', e => { if (Video.rec) e.preventDefault(); });
+}
+
+/* =====================================================================
+   MODUL 13. MULAI
+   ===================================================================== */
+async function boot() {
+  if (!Precise.available) { StudioState.video.mode = 'live'; $('[data-seg=mode] [data-v=precise]').disabled = true; }
+  const ok = Engine.init(); buildUI(); bindUI(); Studio.bindView(); Video.bind(); setTab('photo'); syncUI();
+  if (!ok) { toast('Browser ini tidak mendukung WebGL2. Aktifkan akselerasi perangkat keras atau pakai Chrome/Edge terbaru.', 'bad', 12000); return; }
+  setBusy(true, 'Menyiapkan engine GPU', 0); await Engine.warm(); setBusy(false); setStatus(); Studio.loadSample('tropis');
+}
+window.VoxelMorph = { StudioState, Engine, Studio, Video, Precise, Gallery, Samples, Synth, AI, setStyle, setTab }; // akses konsol untuk diagnosa
+boot();
+})();
+</script>
+</body>
+</html>
